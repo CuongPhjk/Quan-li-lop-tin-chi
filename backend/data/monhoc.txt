@@ -1,0 +1,20 @@
+INT101|Nhập môn lập trình|3|1
+INT102|Cấu trúc dữ liệu và giải thuật|3|1
+INT103|Cơ sở dữ liệu|3|1
+INT104|Lập trình hướng đối tượng|3|1
+INT105|Mạng máy tính|3|0
+INT106|Hệ điều hành|3|1
+INT107|Toán rời rạc|3|0
+INT108|Đại số tuyến tính|3|0
+INT109|Kỹ thuật số|2|1
+INT110|Nhập môn công nghệ thông tin|2|0
+INT111|Xác suất và thống kê|3|0
+INT112|Kiến trúc máy tính|3|0
+INT113|Tiếng Anh chuyên ngành|2|0
+INT114|Công nghệ phần mềm|3|0
+INT115|Lập trình web|2|1
+INT116|An toàn thông tin|2|1
+INT117|Kiểm thử phần mềm|2|1
+INT118|Trí tuệ nhân tạo|3|1
+INT119|Phát triển ứng dụng di động|2|1
+INT120|Quản lý dự án phần mềm|2|0

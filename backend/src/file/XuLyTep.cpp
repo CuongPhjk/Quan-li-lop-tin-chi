@@ -302,6 +302,7 @@ bool DocDanhSachMonHoc(
     string tenFile,
     treeMH& dsMonHoc,
     int& n,
+    const DS_LTC& dsLTC,
     string& loi
 ) {
     loi.clear();
@@ -384,6 +385,10 @@ bool DocDanhSachMonHoc(
     DungCayCanBang(dsMonHoc, ds, 0, soLuong - 1);
     n = soLuong;
     delete[] ds;
+    for (int i = 0; i < dsLTC.n; ++i) {
+        treeMH monHoc = TimMonHoc(dsMonHoc, dsLTC.nodes[i]->MAMH);
+        if (monHoc != nullptr) ++monHoc->mh.soLopTinChi;
+    }
     return true;
 }
 
@@ -543,14 +548,14 @@ bool GhiDanhSachLopSinhVien(string tenFile, DS_LOP& dsLop, string& loi) {
     return true;
 }
 
-bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, string& loi) {
+bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, treeMH dsMonHoc, string& loi) {
     loi.clear();
     ifstream tep(tenFile);
     if (!tep) {
         loi = "Không thể mở tệp lớp tín chỉ: " + tenFile;
         return false;
     }
-    GiaiPhongDanhSachLopTinChi(dsLTC);
+    GiaiPhongDanhSachLopTinChi(dsLTC, dsMonHoc);
     MangKetQua<DongLopTinChi> lopTrongTep;
     lopTrongTep.phanTu = new DongLopTinChi[MAXLTC];
     Loptinchi* lop = nullptr;
@@ -576,6 +581,8 @@ bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, string& loi) {
             } else if (DocMotDongLopTinChi(dong, thongTin, loiDong)) {
                 lop = new Loptinchi(thongTin);
                 dsLTC.nodes[dsLTC.n++] = lop;
+                treeMH monHoc = TimMonHoc(dsMonHoc, lop->MAMH);
+                if (monHoc != nullptr) ++monHoc->mh.soLopTinChi;
                 lopTrongTep[lopTrongTep.soLuong++] = {lop, soDong};
                 if (lop->MALOPTC >= dsLTC.maTiepTheo) {
                     dsLTC.maTiepTheo = lop->MALOPTC + 1;
@@ -603,8 +610,8 @@ bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, string& loi) {
     // Merge Sort ổn định: các đăng ký cùng MASV trong cùng lớp nằm liền kề.
     int viTriLopTrung = -1;
     for (int i = 1; i < dsLTC.soLuongTraCuu; ++i) {
-        const TraCuuDangKy& a = dsLTC.dsTraCuu[i - 1];
-        const TraCuuDangKy& b = dsLTC.dsTraCuu[i];
+        TraCuuDangKy& a = dsLTC.dsTraCuu[i - 1];
+        TraCuuDangKy& b = dsLTC.dsTraCuu[i];
         if (a.node->dk.MASV == b.node->dk.MASV && a.lopTinChi == b.lopTinChi
             && (viTriLopTrung < 0
                 || dongTheoViTri[b.viTriLopTinChi] < dongTheoViTri[viTriLopTrung])) {
@@ -629,14 +636,10 @@ bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, string& loi) {
     delete[] dongTheoViTri;
     if (!loi.empty()) {
         GiaiPhongMangKetQua(lopTrongTep);
-        GiaiPhongDanhSachLopTinChi(dsLTC);
+        GiaiPhongDanhSachLopTinChi(dsLTC, dsMonHoc);
         return false;
     }
 
-    // Mảng tạm đã được sắp theo bộ bốn khóa, dùng lại thứ tự này.
-    dsLTC.dsTheoBoKhoa = dsLTC.n > 0 ? new Loptinchi*[dsLTC.n] : nullptr;
-    dsLTC.sucChuaBoKhoa = dsLTC.n;
-    for (int i = 0; i < dsLTC.n; ++i) dsLTC.dsTheoBoKhoa[i] = lopTrongTep[i].lop;
     GiaiPhongMangKetQua(lopTrongTep);
     return true;
 }
@@ -648,7 +651,7 @@ const DiemCanLuu* TimDiemCanGhi(const DiemCanLuu ds[], int soLuong, PTRDK node) 
     int phai = soLuong - 1;
     while (trai <= phai) {
         int giua = trai + (phai - trai) / 2;
-        const string& ma = ds[giua].node->dk.MASV;
+        string& ma = ds[giua].node->dk.MASV;
         if (ma == node->dk.MASV) {
             return ds[giua].node == node ? &ds[giua] : nullptr;
         }

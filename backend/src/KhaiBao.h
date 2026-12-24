@@ -13,6 +13,7 @@ const int MAXLTC = 10000;
 struct Monhoc {
     string MAMH, TENMH;
     int STCLT, STCTH;
+    int soLopTinChi = 0;
 
     int tongTinChi() const { return STCLT + STCTH; }
 };
@@ -56,8 +57,6 @@ struct DS_LTC {
     Loptinchi *nodes[MAXLTC];
     int n = 0;
     int maTiepTheo = 1;
-    Loptinchi** dsTheoBoKhoa = nullptr;
-    int sucChuaBoKhoa = 0;
 
     TraCuuDangKy* dsTraCuu = nullptr;
     int soLuongTraCuu = 0;
@@ -336,8 +335,7 @@ void LocSinhVien(DS_LOP& dsLop, string maLop, string tuKhoa, ThuTuDanhSach thuTu
 Monhoc ChuanHoaMonHoc(const Monhoc& monHoc);
 void GiaiPhongCayMonHoc(treeMH& root);
 treeMH TimMonHoc(treeMH root, const string& maMH);
-bool MonHocDaMoLopTinChi(DS_LTC& dsLTC, const string& maMH);
-bool ThemMonHoc(treeMH& root, int& n, Monhoc monHoc, string& loi);
+bool ThemMonHoc(treeMH& root, int& n, const DS_LTC& dsLTC, Monhoc monHoc, string& loi);
 bool HieuChinhMonHoc(
     treeMH& root,
     string maMH,
@@ -349,15 +347,14 @@ bool HieuChinhMonHoc(
 bool XoaMonHoc(
     treeMH& root,
     int& n,
-    DS_LTC& dsLTC,
     string maMH,
     string& loi
 );
-bool ThemVaLuuMonHoc(treeMH& dsMonHoc, int& soMonHoc, ThuTuMonHoc& thuTuMonHoc,
+bool ThemVaLuuMonHoc(treeMH& dsMonHoc, int& soMonHoc, const DS_LTC& dsLTC, ThuTuMonHoc& thuTuMonHoc,
     const string& tenFileMonHoc, PhienBanDuLieu& phienBan, Monhoc monHoc, string& loi);
 bool CapNhatVaLuuMonHoc(treeMH dsMonHoc, ThuTuMonHoc& thuTuMonHoc, const string& tenFileMonHoc,
     PhienBanDuLieu& phienBan, string maMH, Monhoc duLieuMoi, bool& daThayDoi, string& loi);
-bool XoaVaLuuMonHoc(treeMH& dsMonHoc, int& soMonHoc, DS_LTC& dsLTC, ThuTuMonHoc& thuTuMonHoc,
+bool XoaVaLuuMonHoc(treeMH& dsMonHoc, int& soMonHoc, ThuTuMonHoc& thuTuMonHoc,
     const string& tenFileMonHoc, PhienBanDuLieu& phienBan, string maMH, string& loi);
 bool TimThongTinMonHoc(treeMH dsMonHoc, string maMH, Monhoc& ketQua);
 
@@ -379,13 +376,10 @@ string NienKhoaHienTai();
 bool HocKyHopLe(int hocKy);
 bool NhomHopLe(int nhom);
 bool SiSoHopLe(int soSVMin, int soSVMax);
-void GiaiPhongDanhSachLopTinChi(DS_LTC& dsLTC);
+void GiaiPhongDanhSachLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc);
 int TimViTriLopTinChiTheoMa(DS_LTC& dsLTC, int maLopTC);
 Loptinchi* TimLopTinChiTheoMa(DS_LTC& dsLTC, int maLopTC);
 int SoSanhBoKhoaLopTinChi(const Loptinchi& a, const Loptinchi& b);
-void ChuanBiMangLopTinChiTheoBoKhoa(DS_LTC& dsLTC);
-void TimKhoangLopTinChi(DS_LTC& dsLTC, const string& nienKhoa, int hocKy,
-                       const string& maMon, int& dau, int& cuoi);
 Loptinchi* TimLopTinChi(
     DS_LTC& dsLTC,
     string nienKhoa,
@@ -408,7 +402,7 @@ bool HieuChinhLopTinChi(
     bool& daThayDoi,
     string& loi
 );
-bool XoaLopTinChi(DS_LTC& dsLTC, int maLopTC, string& loi);
+bool XoaLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, int maLopTC, string& loi);
 int TinhSoChoTrong(const Loptinchi& lopTinChi);
 bool LopTinChiConCho(const Loptinchi& lopTinChi);
 bool HuyLopTinChi(Loptinchi& lop, string& loi);
@@ -422,8 +416,8 @@ bool ThemVaLuuLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, const string& tenFileLop
     PhienBanDuLieu& phienBan, Loptinchi lopTinChi, string& loi);
 bool CapNhatVaLuuLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, const string& tenFileLopTinChi,
     PhienBanDuLieu& phienBan, int maLopTC, Loptinchi duLieuMoi, bool& daThayDoi, string& loi);
-bool XoaVaLuuLopTinChi(DS_LTC& dsLTC, const string& tenFileLopTinChi, PhienBanDuLieu& phienBan,
-    int maLopTC, string& loi);
+bool XoaVaLuuLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, const string& tenFileLopTinChi,
+    PhienBanDuLieu& phienBan, int maLopTC, string& loi);
 bool TimThongTinLopTinChi(DS_LTC& dsLTC, int maLopTC, Loptinchi& ketQua);
 bool HuyVaLuuLopThieuSiSo(DS_LTC& dsLTC, const string& tenFileLopTinChi, PhienBanDuLieu& phienBan,
     string nienKhoa, int hocKy, const int maDaXacNhan[], int soMa, string& loi);
@@ -509,19 +503,19 @@ void GiaiPhongBaoCaoDiem(BaoCaoDiemLop& baoCao);
 // XỬ LÝ TỆP
 // ==========================================
 
-bool DocDanhSachMonHoc(string tenFile, treeMH& dsMonHoc, int& n, string& loi);
+bool DocDanhSachMonHoc(string tenFile, treeMH& dsMonHoc, int& n, const DS_LTC& dsLTC, string& loi);
 bool GhiDanhSachMonHoc(string tenFile, treeMH dsMonHoc, string& loi);
-bool NapDanhSachMonHoc(treeMH& dsMonHoc, int& soMonHoc, ThuTuMonHoc& thuTuMonHoc, string& tenFileMonHoc,
-    PhienBanDuLieu& phienBan, string tenFile, string& loi);
+bool NapDanhSachMonHoc(treeMH& dsMonHoc, int& soMonHoc, const DS_LTC& dsLTC,
+    ThuTuMonHoc& thuTuMonHoc, string& tenFileMonHoc, PhienBanDuLieu& phienBan, string tenFile, string& loi);
 
 bool DocDanhSachLopSinhVien(string tenFile, DS_LOP& dsLop, string& loi);
 bool GhiDanhSachLopSinhVien(string tenFile, DS_LOP& dsLop, string& loi);
 bool NapDanhSachLopSinhVien(DS_LOP& dsLop, string& tenFileLopSinhVien, PhienBanDuLieu& phienBan,
     string tenFile, string& loi);
 
-bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, string& loi);
+bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, treeMH dsMonHoc, string& loi);
 bool GhiDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, string& loi,
                          Loptinchi* lopNhapDiem = nullptr,
                          const DiemCanLuu diemCanLuu[] = nullptr, int soLuong = 0);
-bool NapDanhSachLopTinChi(DS_LTC& dsLTC, string& tenFileLopTinChi, PhienBanDuLieu& phienBan,
-    string tenFile, string& loi);
+bool NapDanhSachLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, string& tenFileLopTinChi,
+    PhienBanDuLieu& phienBan, string tenFile, string& loi);

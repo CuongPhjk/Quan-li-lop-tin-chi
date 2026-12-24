@@ -17,8 +17,8 @@ int main() {
     assert(LayDanhSachSinhVien(data->dsLop, "missing", count) == nullptr && count == 0);
     string error;
     bool daThayDoi;
-    assert(ThemVaLuuMonHoc(data->dsMonHoc, data->n, data->thuTuMonHoc, data->tenFileMonHoc, data->phienBanDuLieu, Monhoc{"MH2", "Mon hai", 3, 0}, error));
-    assert(ThemVaLuuMonHoc(data->dsMonHoc, data->n, data->thuTuMonHoc, data->tenFileMonHoc, data->phienBanDuLieu, Monhoc{"MH1", "Mon mot", 3, 0}, error));
+    assert(ThemVaLuuMonHoc(data->dsMonHoc, data->n, data->dsLopTinChi, data->thuTuMonHoc, data->tenFileMonHoc, data->phienBanDuLieu, Monhoc{"MH2", "Mon hai", 3, 0}, error));
+    assert(ThemVaLuuMonHoc(data->dsMonHoc, data->n, data->dsLopTinChi, data->thuTuMonHoc, data->tenFileMonHoc, data->phienBanDuLieu, Monhoc{"MH1", "Mon mot", 3, 0}, error));
     treeMH* mh = LayDanhSachMonHoc(data->dsMonHoc, data->n, count);
     assert(count == 2 && mh[0]->mh.MAMH == "MH1" && mh[1]->mh.MAMH == "MH2");
     assert(mh[0] == TimMonHoc(data->dsMonHoc, "MH1"));
@@ -26,7 +26,7 @@ int main() {
     Monhoc original;
     assert(TimThongTinMonHoc(data->dsMonHoc, "MH1", original) && original.TENMH == "Mon mot");
     assert(data->n == 2);
-    assert(!ThemVaLuuMonHoc(data->dsMonHoc, data->n, data->thuTuMonHoc, data->tenFileMonHoc, data->phienBanDuLieu, Monhoc{"MH1", "Duplicate", 3, 0}, error));
+    assert(!ThemVaLuuMonHoc(data->dsMonHoc, data->n, data->dsLopTinChi, data->thuTuMonHoc, data->tenFileMonHoc, data->phienBanDuLieu, Monhoc{"MH1", "Duplicate", 3, 0}, error));
     assert(data->n == 2);
     assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, Lop{"L1", "Lop mot", nullptr}, error));
     assert(LayDanhSachSinhVien(data->dsLop, "L1", count) == nullptr && count == 0);
@@ -164,6 +164,12 @@ int main() {
 
     // Hủy nhiều lớp sau xác nhận, kiểm tra đủ sĩ số và ghi file một lần.
     assert(DangKyVaLuu(data->dsLopTinChi, data->dsLop, data->tenFileLopTinChi, data->phienBanDuLieu, 4, "SV1", error));
+    LayLopDangKy(data->dsLopTinChi, data->dsMonHoc, "SV1", year, 1, available);
+    assert(available.size() == 3 && available[0].maLop == 4 && available[0].daDangKy);
+    assert(available[1].maLop == 5 && !available[1].daDangKy && available[2].maLop == 6);
+    LocLopTinChi(data->dsLopTinChi, data->dsMonHoc, "", "", 0, 1, ltc);
+    assert(ltc.size() == 5 && ltc[0].maLop == 1 && ltc[1].maLop == 2
+           && ltc[2].maLop == 4 && ltc[3].maLop == 5 && ltc[4].maLop == 6);
     MangKetQua<LopThieuSiSo> thieuSiSo;
     LayLopThieuSiSo(data->dsLopTinChi, year, 1, thieuSiSo);
     assert(thieuSiSo.size() == 2 && thieuSiSo[0].lop->MALOPTC == 5 && thieuSiSo[1].lop->MALOPTC == 6);
@@ -184,10 +190,10 @@ int main() {
     assert(!TimLopTinChiTheoMa(data->dsLopTinChi, 3)->HUYLOP);
     assert(!TimLopTinChiTheoMa(data->dsLopTinChi, 7)->HUYLOP);
     DS_LTC daLuu{};
-    assert(DocDanhSachLopTinChi(fileHuy.u8string(), daLuu, error));
+    assert(DocDanhSachLopTinChi(fileHuy.u8string(), daLuu, nullptr, error));
     assert(!TimLopTinChiTheoMa(daLuu, 4)->HUYLOP);
     assert(TimLopTinChiTheoMa(daLuu, 5)->HUYLOP && TimLopTinChiTheoMa(daLuu, 6)->HUYLOP);
-    GiaiPhongDanhSachLopTinChi(daLuu);
+    GiaiPhongDanhSachLopTinChi(daLuu, nullptr);
     assert(fs::remove(fileHuy));
 
     data->tenFileMonHoc = "subjects.txt";
@@ -205,7 +211,6 @@ int main() {
     assert(data->dsLop.n == 0 && data->dsLop.nodes[0].dssv == nullptr && data->dsLop.nodes[0].soSinhVien == 0);
     assert(data->dsLopTinChi.n == 0 && data->dsLopTinChi.nodes[0] == nullptr);
     assert(data->dsLopTinChi.maTiepTheo == 1);
-    assert(data->dsLopTinChi.dsTheoBoKhoa == nullptr && data->dsLopTinChi.sucChuaBoKhoa == 0);
     assert(data->dsLopTinChi.dsTraCuu == nullptr && !data->dsLopTinChi.daTaoTraCuu);
     data->clear();  // Repeated cleanup and destruction must remain safe.
     GiaiPhongMangKetQua(ketQuaLop);

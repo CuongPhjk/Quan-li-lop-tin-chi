@@ -52,7 +52,7 @@ bool TimViTriTraCuuSinhVien(DS_LOP& dsLop, const string& maSV, int& viTri) {
     int phai = dsLop.soLuongTraCuu - 1;
     while (trai <= phai) {
         int giua = trai + (phai - trai) / 2;
-        const string& ma = dsLop.dsTraCuu[giua].node->sv.MASV;
+        string& ma = dsLop.dsTraCuu[giua].node->sv.MASV;
         if (ma == maSV) {
             viTri = giua;
             return true;
@@ -160,7 +160,7 @@ bool HieuChinhSinhVien(
     }
     Sinhvien daChuanHoa = ChuanHoaSinhVien(duLieuMoi);
     daChuanHoa.MASV = nodeCanSua->sv.MASV;
-    const Sinhvien& hienTai = nodeCanSua->sv;
+    Sinhvien& hienTai = nodeCanSua->sv;
     bool doiHoTen = hienTai.HO != daChuanHoa.HO || hienTai.TEN != daChuanHoa.TEN;
     if (!doiHoTen && hienTai.PHAI == daChuanHoa.PHAI && hienTai.SODT == daChuanHoa.SODT) {
         return true;
@@ -408,7 +408,7 @@ void LocSinhVien(DS_LOP& dsLop, string maLop, string tuKhoa, ThuTuDanhSach thuTu
 
         ketQua.phanTu = new Sinhvien[lop->soSinhVien];
         for (PTRSV node = lop->dssv; node != nullptr; node = node->next) {
-            const Sinhvien& sinhVien = node->sv;
+            Sinhvien& sinhVien = node->sv;
             if (ChuaTuKhoa(sinhVien.MASV, tuKhoa) || ChuaTuKhoa(sinhVien.HO + " " + sinhVien.TEN, tuKhoa)) {
                 ketQua[ketQua.soLuong++] = sinhVien;
             }
@@ -419,9 +419,9 @@ void LocSinhVien(DS_LOP& dsLop, string maLop, string tuKhoa, ThuTuDanhSach thuTu
     int soLuong;
     PTRSV* danhSach = LaySinhVienTheoMa(dsLop, maLop, soLuong);
     if (soLuong > 0) ketQua.phanTu = new Sinhvien[soLuong];
-    const bool giamDan = thuTu == ThuTuDanhSach::GiamDan;
+    bool giamDan = thuTu == ThuTuDanhSach::GiamDan;
     for (int i = 0; i < soLuong; ++i) {
-        const Sinhvien& sinhVien = danhSach[giamDan ? soLuong - 1 - i : i]->sv;
+        Sinhvien& sinhVien = danhSach[giamDan ? soLuong - 1 - i : i]->sv;
         if (ChuaTuKhoa(sinhVien.MASV, tuKhoa) || ChuaTuKhoa(sinhVien.HO + " " + sinhVien.TEN, tuKhoa)) {
             ketQua[ketQua.soLuong++] = sinhVien;
         }

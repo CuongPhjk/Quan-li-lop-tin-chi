@@ -34,7 +34,7 @@ int TimViTriChenDangKy(DS_LTC& dsLTC, const string& maSV, int maLopTC) {
     int phai = dsLTC.soLuongTraCuu;
     while (trai < phai) {
         int giua = trai + (phai - trai) / 2;
-        const TraCuuDangKy& muc = dsLTC.dsTraCuu[giua];
+        TraCuuDangKy& muc = dsLTC.dsTraCuu[giua];
         if (muc.node->dk.MASV < maSV
             || (muc.node->dk.MASV == maSV && muc.lopTinChi->MALOPTC < maLopTC)) {
             trai = giua + 1;
@@ -69,7 +69,7 @@ PTRDK TimDangKy(DS_LTC& dsLTC, int maLopTC, const string& maSV, int& viTriChen) 
     ChuanBiMangTraCuuDangKy(dsLTC);
     viTriChen = TimViTriChenDangKy(dsLTC, maSV, maLopTC);
     if (viTriChen < dsLTC.soLuongTraCuu) {
-        const TraCuuDangKy& muc = dsLTC.dsTraCuu[viTriChen];
+        TraCuuDangKy& muc = dsLTC.dsTraCuu[viTriChen];
         if (muc.node->dk.MASV == maSV && muc.lopTinChi->MALOPTC == maLopTC)
             return muc.node;
     }
@@ -90,8 +90,8 @@ bool SinhVienDaDangKyMonTrongHocKy(
     int viTri = TimViTriDangKyDauTien(dsLTC, maSV);
     for (int i = viTri; i >= 0 && i < dsLTC.soLuongTraCuu
          && dsLTC.dsTraCuu[i].node->dk.MASV == maSV; ++i) {
-        const TraCuuDangKy& muc = dsLTC.dsTraCuu[i];
-        const Loptinchi& lop = *muc.lopTinChi;
+        TraCuuDangKy& muc = dsLTC.dsTraCuu[i];
+        Loptinchi& lop = *muc.lopTinChi;
         if (lop.MALOPTC != maLopTCBoQua && !lop.HUYLOP && !muc.node->dk.HUYDK
             && lop.NIENKHOA == nienKhoaDaChuanHoa && lop.HOCKY == hocKy
             && lop.MAMH == maMonDaChuanHoa) return true;
@@ -235,7 +235,7 @@ void LayLopDangKy(DS_LTC& dsLTC, treeMH dsMonHoc, string maSV, const string& nie
            && dsLTC.dsTraCuu[cuoi].node->dk.MASV == maSV) ++cuoi;
     for (int i = 0; i < danhSach.size(); ++i) {
         Loptinchi* lopTinChi = danhSach[i];
-        const Loptinchi& lop = *lopTinChi;
+        Loptinchi& lop = *lopTinChi;
         if (lop.HUYLOP) continue;
         // Hai danh sách đều tăng theo mã lớp tín chỉ trong đoạn đang xét.
         while (viTri < cuoi && dsLTC.dsTraCuu[viTri].lopTinChi->MALOPTC < lop.MALOPTC)
@@ -261,7 +261,7 @@ void LaySinhVienDangKy(DS_LTC& dsLTC, DS_LOP& dsLop, int maLop, string& loi,
 
     if (lop->soDangKy > 0) ketQua.phanTu = new DongDangKy[lop->soDangKy];
     for (PTRDK node = lop->dssvdk; node != nullptr; node = node->next) {
-        const DangKy& dangKy = node->dk;
+        DangKy& dangKy = node->dk;
         int viTriLop;
         PTRSV nodeSinhVien = TimSinhVienToanTruong(dsLop, dangKy.MASV, viTriLop);
         if (nodeSinhVien == nullptr) {
@@ -269,7 +269,7 @@ void LaySinhVienDangKy(DS_LTC& dsLTC, DS_LOP& dsLop, int maLop, string& loi,
             GiaiPhongMangKetQua(ketQua);
             return;
         }
-        const Sinhvien& sinhVien = nodeSinhVien->sv;
+        Sinhvien& sinhVien = nodeSinhVien->sv;
         string hoTen = sinhVien.HO + " " + sinhVien.TEN;
         TrangThaiDangKy trangThai = dangKy.HUYDK ? TrangThaiDangKy::DaHuyDangKy
             : lop->HUYLOP ? TrangThaiDangKy::LopDaHuy : TrangThaiDangKy::DangDangKy;

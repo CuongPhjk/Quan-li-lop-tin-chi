@@ -11,7 +11,7 @@ int TimViTriMonHoc(treeMH danhSach[], int soLuong, const string& maMon) {
     int phai = soLuong - 1;
     while (trai <= phai) {
         int giua = trai + (phai - trai) / 2;
-        const string& ma = danhSach[giua]->mh.MAMH;
+        string& ma = danhSach[giua]->mh.MAMH;
         if (ma == maMon) return giua;
         if (ma < maMon) {
             trai = giua + 1;
@@ -38,7 +38,7 @@ void GomDiem(DS_LTC& dsLTC, treeMH dsMonHoc, int soMonHoc, PTRSV sinhVien[], int
     if (soSinhVien == 0) return;
     baoCao.sinhVien.phanTu = new BaoCaoDiemLop::Dong[soSinhVien];
     for (int i = 0; i < soSinhVien; ++i) {
-        const Sinhvien& sv = sinhVien[i]->sv;
+        Sinhvien& sv = sinhVien[i]->sv;
         baoCao.sinhVien[baoCao.sinhVien.soLuong++] = {sv.MASV, sv.HO, sv.TEN};
     }
 
@@ -46,13 +46,13 @@ void GomDiem(DS_LTC& dsLTC, treeMH dsMonHoc, int soMonHoc, PTRSV sinhVien[], int
     treeMH* monHoc = LayDanhSachMonHoc(dsMonHoc, soMonHoc, soMon);
     int* cotTheoMon = new int[soMon];
     for (int i = 0; i < soMon; ++i) cotTheoMon[i] = -1;
-    const int soCotToiDa = soMon < dsLTC.n ? soMon : dsLTC.n;
+    int soCotToiDa = soMon < dsLTC.n ? soMon : dsLTC.n;
     if (soCotToiDa > 0) baoCao.cotDiem.phanTu = new BaoCaoDiemLop::Cot[soCotToiDa];
     int* cotTheoLop = new int[dsLTC.n];
     for (int i = 0; i < dsLTC.n; ++i) cotTheoLop[i] = -1;
 
     for (int dong = 0; dong < soSinhVien; ++dong) {
-        const string& maSV = sinhVien[dong]->sv.MASV;
+        string& maSV = sinhVien[dong]->sv.MASV;
         int viTriDau = TimViTriDangKyDauTien(dsLTC, maSV);
         if (viTriDau < 0) continue;
 
@@ -60,9 +60,9 @@ void GomDiem(DS_LTC& dsLTC, treeMH dsMonHoc, int soMonHoc, PTRSV sinhVien[], int
         int tongTinChi = 0;
         for (int i = viTriDau; i < dsLTC.soLuongTraCuu
              && dsLTC.dsTraCuu[i].node->dk.MASV == maSV; ++i) {
-            const TraCuuDangKy& muc = dsLTC.dsTraCuu[i];
-            const DangKy& dk = muc.node->dk;
-            const Loptinchi& lopTC = *muc.lopTinChi;
+            TraCuuDangKy& muc = dsLTC.dsTraCuu[i];
+            DangKy& dk = muc.node->dk;
+            Loptinchi& lopTC = *muc.lopTinChi;
             if (lopTC.HUYLOP || dk.HUYDK || !DiemHopLe(dk.DIEM)) continue;
 
             int& cot = cotTheoLop[muc.viTriLopTinChi];
@@ -265,7 +265,7 @@ bool LuuDiem(DS_LTC& dsLTC, BanNhapDiem& banNhap, const string& tenFileLopTinChi
     DiemCanLuu* diemCanLuu = new DiemCanLuu[soLuong];
     for (int i = 0; i < soLuong; ++i) {
         int viTri = banNhap.dsDongDaSua[i];
-        const string& maSV = banNhap.bangDiem[viTri].MASV;
+        string& maSV = banNhap.bangDiem[viTri].MASV;
         float diem;
         if (!DocDiemNhap(banNhap.diemDangNhap[viTri], diem)) {
             loi = "Điểm của sinh viên " + maSV + " phải từ 0 đến 10.";
@@ -291,7 +291,7 @@ bool LuuDiem(DS_LTC& dsLTC, BanNhapDiem& banNhap, const string& tenFileLopTinChi
         }
     }
     for (int i = 0; i < soLuong; ++i) {
-        const DiemCanLuu& muc = diemCanLuu[i];
+        DiemCanLuu& muc = diemCanLuu[i];
         muc.node->dk.DIEM = muc.diem;
         banNhap.bangDiem[muc.viTriBanNhap].DIEM = muc.diem;
     }
@@ -302,7 +302,7 @@ bool LuuDiem(DS_LTC& dsLTC, BanNhapDiem& banNhap, const string& tenFileLopTinChi
 }
 
 static DongDiem TaoDongDiem(DS_LOP& dsLop, const DangKy& dangKy) {
-    const nodeSV* sinhVien = TimSinhVienTheoMa(dsLop, dangKy.MASV);
+    nodeSV* sinhVien = TimSinhVienTheoMa(dsLop, dangKy.MASV);
     return {dangKy.MASV, sinhVien ? sinhVien->sv.HO : "",
             sinhVien ? sinhVien->sv.TEN : "(Không tìm thấy sinh viên)", dangKy.DIEM};
 }

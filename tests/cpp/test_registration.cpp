@@ -11,9 +11,9 @@ namespace {
 
 void TaoDuLieuCoBan(DuLieuKiemThu& duLieu, std::string& loi) {
     std::string nienKhoa = NienKhoaHienTai();
-    assert(ThemMonHoc(duLieu.dsMonHoc, duLieu.n, Monhoc{"INT100", "Mang may tinh", 3, 0}, loi
+    assert(ThemMonHoc(duLieu.dsMonHoc, duLieu.n, duLieu.dsLopTinChi, Monhoc{"INT100", "Mang may tinh", 3, 0}, loi
     ));
-    assert(ThemMonHoc(duLieu.dsMonHoc, duLieu.n, Monhoc{"INT101", "Co so du lieu", 3, 1}, loi
+    assert(ThemMonHoc(duLieu.dsMonHoc, duLieu.n, duLieu.dsLopTinChi, Monhoc{"INT101", "Co so du lieu", 3, 1}, loi
     ));
     assert(ThemLop(
         duLieu.dsLop, Lop{"D21CQCN01", "Cong nghe thong tin", nullptr}, loi
@@ -139,7 +139,7 @@ int main() {
     assert(dsLTC.dsTraCuu[3].lopTinChi->MALOPTC == 5);
     assert(dsLTC.dsTraCuu[3].viTriLopTinChi == 4);
     mangCu = dsLTC.dsTraCuu;
-    assert(XoaLopTinChi(dsLTC, 4, loi));
+    assert(XoaLopTinChi(dsLTC, duLieu.dsMonHoc, 4, loi));
     assert(dsLTC.daTaoTraCuu && dsLTC.dsTraCuu == mangCu);
     assert(dsLTC.dsTraCuu[3].viTriLopTinChi == 3);
     assert(dsLTC.nodes[3] == dsLTC.dsTraCuu[3].lopTinChi);
@@ -185,7 +185,7 @@ int main() {
     std::unique_ptr<DuLieuKiemThu> duLieuDocLai(new DuLieuKiemThu());
     TaoDuLieuCoBan(*duLieuDocLai, loi);
     assert(DocDanhSachLopTinChi(
-        fileDangKy.string(), duLieuDocLai->dsLopTinChi, loi
+        fileDangKy.string(), duLieuDocLai->dsLopTinChi, duLieuDocLai->dsMonHoc, loi
     ));
     PTRDK dangKyDocLai = TimDangKy(duLieuDocLai->dsLopTinChi, 1, "N21DCCN001", viTriDangKy);
     assert(dangKyDocLai != nullptr && !dangKyDocLai->dk.HUYDK);
@@ -206,7 +206,7 @@ int main() {
     {
         std::ofstream tep(fileDangKy, std::ios::trunc);
     }
-    assert(DocDanhSachLopTinChi(fileDangKy.string(), duLieuDocLai->dsLopTinChi, loi));
+    assert(DocDanhSachLopTinChi(fileDangKy.string(), duLieuDocLai->dsLopTinChi, duLieuDocLai->dsMonHoc, loi));
     assert(!SinhVienDaDangKy(duLieuDocLai->dsLopTinChi, "N21DCCN001"));
 
     std::filesystem::remove(fileDangKy);

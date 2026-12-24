@@ -23,7 +23,7 @@ struct DuLieuKiemThu {
 
     void clear() {
         GiaiPhongThuTuMonHoc(thuTuMonHoc);
-        GiaiPhongDanhSachLopTinChi(dsLopTinChi);
+        GiaiPhongDanhSachLopTinChi(dsLopTinChi, dsMonHoc);
         GiaiPhongDanhSachLop(dsLop);
         GiaiPhongCayMonHoc(dsMonHoc);
         n = 0;

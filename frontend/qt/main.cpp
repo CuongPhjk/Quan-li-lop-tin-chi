@@ -33,11 +33,11 @@ int main(int argc, char** argv) {
     string loi;
 
     const QDir folder(dataDirectory);
-    if (NapDanhSachMonHoc(dsMonHoc, soMonHoc, thuTuMonHoc, tenFileMonHoc, phienBan,
+    if (NapDanhSachMonHoc(dsMonHoc, soMonHoc, *dsLTC, thuTuMonHoc, tenFileMonHoc, phienBan,
                          folder.filePath("monhoc.txt").toStdString(), loi)
         && NapDanhSachLopSinhVien(*dsLop, tenFileLopSinhVien, phienBan,
                                  folder.filePath("lopsinhvien.txt").toStdString(), loi)) {
-        NapDanhSachLopTinChi(*dsLTC, tenFileLopTinChi, phienBan,
+        NapDanhSachLopTinChi(*dsLTC, dsMonHoc, tenFileLopTinChi, phienBan,
                             folder.filePath("loptinchi.txt").toStdString(), loi);
     }
 
@@ -51,7 +51,7 @@ int main(int argc, char** argv) {
 
     BoBanNhapDiem(banNhap);
     GiaiPhongThuTuMonHoc(thuTuMonHoc);
-    GiaiPhongDanhSachLopTinChi(*dsLTC);
+    GiaiPhongDanhSachLopTinChi(*dsLTC, dsMonHoc);
     GiaiPhongDanhSachLop(*dsLop);
     GiaiPhongCayMonHoc(dsMonHoc);
     delete dsLTC;

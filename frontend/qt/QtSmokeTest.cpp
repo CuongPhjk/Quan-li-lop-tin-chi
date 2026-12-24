@@ -11,14 +11,14 @@ void check(bool ok, const char* text) {
 }
 void napDuLieu(DuLieuKiemThu& data, const QDir& directory) {
     string error;
-    check(NapDanhSachMonHoc(data.dsMonHoc, data.n, data.thuTuMonHoc,
+    check(NapDanhSachMonHoc(data.dsMonHoc, data.n, data.dsLopTinChi, data.thuTuMonHoc,
                            data.tenFileMonHoc, data.phienBanDuLieu,
                            directory.filePath("monhoc.txt").toStdString(), error),
           "Cannot load fixture subjects");
     check(NapDanhSachLopSinhVien(data.dsLop, data.tenFileLopSinhVien, data.phienBanDuLieu,
                                directory.filePath("lopsinhvien.txt").toStdString(), error),
           "Cannot load fixture students");
-    check(NapDanhSachLopTinChi(data.dsLopTinChi, data.tenFileLopTinChi, data.phienBanDuLieu,
+    check(NapDanhSachLopTinChi(data.dsLopTinChi, data.dsMonHoc, data.tenFileLopTinChi, data.phienBanDuLieu,
                              directory.filePath("loptinchi.txt").toStdString(), error),
           "Cannot load fixture credit classes");
 }

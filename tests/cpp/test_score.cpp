@@ -14,7 +14,7 @@ int main() {
     assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", {"SV3", "Le", "An", "Nam", "0901234567"}, error));
     assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", {"SV1", "Le", "Cuong", "Nam", "0901234567"}, error));
     assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L2", {"SV2", "Le", "Binh", "Nam", "0901234567"}, error));
-    assert(ThemVaLuuMonHoc(data->dsMonHoc, data->n, data->thuTuMonHoc, data->tenFileMonHoc, data->phienBanDuLieu, {"MH1", "Java", 3, 0}, error));
+    assert(ThemVaLuuMonHoc(data->dsMonHoc, data->n, data->dsLopTinChi, data->thuTuMonHoc, data->tenFileMonHoc, data->phienBanDuLieu, {"MH1", "Java", 3, 0}, error));
     assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc, data->tenFileLopTinChi, data->phienBanDuLieu, {0, "MH1", "2026-2027", 1, 1, 1, 50}, error));
     assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc, data->tenFileLopTinChi, data->phienBanDuLieu, {0, "MH1", "2026-2027", 2, 1, 1, 50}, error));
     assert(DangKyVaLuu(data->dsLopTinChi, data->dsLop, data->tenFileLopTinChi, data->phienBanDuLieu, 1, "SV2", error));
@@ -88,7 +88,7 @@ int main() {
     LayDongDiemIn(data->dsLopTinChi, data->dsLop, "2026-2027", 1, "MH1", 1, error, printedAfterCancellation);
     assert(error.empty() && printedAfterCancellation.size() == 2);
     assert(printedAfterCancellation[0].maSV == "SV2" && printedAfterCancellation[1].maSV == "SV1");
-    assert(ThemVaLuuMonHoc(data->dsMonHoc, data->n, data->thuTuMonHoc, data->tenFileMonHoc, data->phienBanDuLieu, {"MH2", "SQL", 1, 0}, error));
+    assert(ThemVaLuuMonHoc(data->dsMonHoc, data->n, data->dsLopTinChi, data->thuTuMonHoc, data->tenFileMonHoc, data->phienBanDuLieu, {"MH2", "SQL", 1, 0}, error));
     assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc, data->tenFileLopTinChi, data->phienBanDuLieu, {0, "MH2", "2026-2027", 1, 1, 1, 50}, error));
     assert(DangKyVaLuu(data->dsLopTinChi, data->dsLop, data->tenFileLopTinChi, data->phienBanDuLieu, 3, "SV1", error));
     assert(DangKyVaLuu(data->dsLopTinChi, data->dsLop, data->tenFileLopTinChi, data->phienBanDuLieu, 3, "SV3", error));
@@ -217,7 +217,7 @@ int main() {
     dangKyThuHai->next = dauDangKy;
     dauDangKy = dangKyThuHai;
     assert(GhiDanhSachLopTinChi(file.u8string(), data->dsLopTinChi, error));
-    assert(NapDanhSachLopTinChi(data->dsLopTinChi, data->tenFileLopTinChi, data->phienBanDuLieu, file.u8string(), error));
+    assert(NapDanhSachLopTinChi(data->dsLopTinChi, data->dsMonHoc, data->tenFileLopTinChi, data->phienBanDuLieu, file.u8string(), error));
     data->tenFileLopTinChi = (file / "khongtheghi.txt").u8string();
     assert(!LuuDiem(data->dsLopTinChi, data->banNhap, data->tenFileLopTinChi, data->phienBanDuLieu, error) && !error.empty());
     assert(CoDiemChuaLuu(data->banNhap));
@@ -232,9 +232,9 @@ int main() {
     assert(error.empty() && reportAfterFailure.sinhVien[0].diemTrungBinh == 9.5);
     assert(reportAfterFailure.sinhVien[1].diemTrungBinh == -1.0);
     DS_LTC saved{};
-    assert(DocDanhSachLopTinChi(file.u8string(), saved, error));
+    assert(DocDanhSachLopTinChi(file.u8string(), saved, nullptr, error));
     assert(TimDangKy(saved, 2, "SV1", viTriDangKy)->dk.DIEM == 9.5F);
-    GiaiPhongDanhSachLopTinChi(saved);
+    GiaiPhongDanhSachLopTinChi(saved, nullptr);
 
     // Direct writes succeed even when the former temporary path is blocked.
     data->tenFileLopTinChi = file.u8string();
@@ -244,12 +244,12 @@ int main() {
     assert(!CoDiemChuaLuu(data->banNhap));
     assert(TimDangKy(data->dsLopTinChi, 2, "SV1", viTriDangKy)->dk.DIEM == 8.0F);
     assert(TimDangKy(data->dsLopTinChi, 2, "SV6", viTriDangKy)->dk.DIEM == 7.0F);
-    assert(DocDanhSachLopTinChi(file.u8string(), saved, error));
+    assert(DocDanhSachLopTinChi(file.u8string(), saved, nullptr, error));
     assert(TimDangKy(saved, 2, "SV1", viTriDangKy)->dk.DIEM == 8.0F);
     assert(TimDangKy(saved, 2, "SV6", viTriDangKy)->dk.DIEM == 7.0F);
     assert(TimLopTinChiTheoMa(saved, 2)->dssvdk->dk.MASV == "SV6");
     assert(TimDangKy(saved, 1, "SV2", viTriDangKy)->dk.DIEM == 0.0F);
-    GiaiPhongDanhSachLopTinChi(saved);
+    GiaiPhongDanhSachLopTinChi(saved, nullptr);
     assert(fs::remove(file));
 
     BoBanNhapDiem(data->banNhap);

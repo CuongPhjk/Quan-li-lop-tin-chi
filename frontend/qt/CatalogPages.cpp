@@ -560,8 +560,8 @@ void CatalogPage::deleteRecord(Entity entity, const QString& id) {
     std::string error;
     bool ok = false;
     switch (entity) {
-    case Course: ok = XoaVaLuuMonHoc(dsMonHoc_, soMonHoc_, dsLTC_, thuTuMonHoc_, tenFileMonHoc_, phienBan_, id.toStdString(), error); break;
-    case Section: ok = XoaVaLuuLopTinChi(dsLTC_, tenFileLopTinChi_, phienBan_, id.toInt(), error); break;
+    case Course: ok = XoaVaLuuMonHoc(dsMonHoc_, soMonHoc_, thuTuMonHoc_, tenFileMonHoc_, phienBan_, id.toStdString(), error); break;
+    case Section: ok = XoaVaLuuLopTinChi(dsLTC_, dsMonHoc_, tenFileLopTinChi_, phienBan_, id.toInt(), error); break;
     case Class: ok = XoaVaLuuLop(dsLop_, tenFileLopSinhVien_, phienBan_, id.toStdString(), error); break;
     case Person: ok = XoaVaLuuSinhVien(dsLop_, dsLTC_, tenFileLopSinhVien_, phienBan_, id.toStdString(), error); break;
     }
@@ -855,7 +855,7 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
                     Monhoc value{code->text().toStdString(), name->text().toStdString(),
                                  theory->value(), practice->value()};
                     ok = editing ? CapNhatVaLuuMonHoc(dsMonHoc_, thuTuMonHoc_, tenFileMonHoc_, phienBan_, id.toStdString(), value, daThayDoi, error)
-                                 : ThemVaLuuMonHoc(dsMonHoc_, soMonHoc_, thuTuMonHoc_, tenFileMonHoc_, phienBan_, value, error);
+                                 : ThemVaLuuMonHoc(dsMonHoc_, soMonHoc_, dsLTC_, thuTuMonHoc_, tenFileMonHoc_, phienBan_, value, error);
                 } else {
                     ok = editing ? CapNhatVaLuuLop(dsLop_, tenFileLopSinhVien_, phienBan_, id.toStdString(), name->text().toStdString(), daThayDoi, error)
                                  : ThemVaLuuLop(dsLop_, tenFileLopSinhVien_, phienBan_, Lop{code->text().toStdString(), name->text().toStdString()}, error);

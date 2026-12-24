@@ -24,36 +24,31 @@ int main(int argc, char** argv) {
     }
     DS_LOP* dsLop = new DS_LOP{};
     DS_LTC* dsLTC = new DS_LTC{};
-    treeMH dsMonHoc = nullptr;
-    int soMonHoc = 0;
-    ThuTuMonHoc thuTuMonHoc;
+    DS_MON_HOC dsMonHoc;
     PhienBanDuLieu phienBan;
-    BanNhapDiem banNhap;
     string tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi;
     string loi;
 
     const QDir folder(dataDirectory);
-    if (NapDanhSachMonHoc(dsMonHoc, soMonHoc, *dsLTC, thuTuMonHoc, tenFileMonHoc, phienBan,
+    if (NapDanhSachMonHoc(dsMonHoc, *dsLTC, tenFileMonHoc, phienBan,
                          folder.filePath("monhoc.txt").toStdString(), loi)
         && NapDanhSachLopSinhVien(*dsLop, tenFileLopSinhVien, phienBan,
                                  folder.filePath("lopsinhvien.txt").toStdString(), loi)) {
-        NapDanhSachLopTinChi(*dsLTC, dsMonHoc, tenFileLopTinChi, phienBan,
+        NapDanhSachLopTinChi(*dsLTC, dsMonHoc.root, tenFileLopTinChi, phienBan,
                             folder.filePath("loptinchi.txt").toStdString(), loi);
     }
 
     int exitCode;
     {
-        MainWindow window(*dsLop, *dsLTC, dsMonHoc, soMonHoc, thuTuMonHoc, phienBan, banNhap,
+        MainWindow window(*dsLop, *dsLTC, dsMonHoc, phienBan,
                           tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi, loi);
         window.show();
         exitCode = app.exec();
     }
 
-    BoBanNhapDiem(banNhap);
-    GiaiPhongThuTuMonHoc(thuTuMonHoc);
-    GiaiPhongDanhSachLopTinChi(*dsLTC, dsMonHoc);
+    GiaiPhongDanhSachLopTinChi(*dsLTC, dsMonHoc.root);
     GiaiPhongDanhSachLop(*dsLop);
-    GiaiPhongCayMonHoc(dsMonHoc);
+    GiaiPhongDanhSachMonHoc(dsMonHoc);
     delete dsLTC;
     delete dsLop;
     return exitCode;

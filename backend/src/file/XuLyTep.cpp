@@ -550,6 +550,10 @@ bool GhiDanhSachLopSinhVien(string tenFile, DS_LOP& dsLop, string& loi) {
 
 bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, treeMH dsMonHoc, string& loi) {
     loi.clear();
+    if (CoDiemChuaLuu(dsLTC.banNhap)) {
+        loi = "Vui lòng lưu hoặc bỏ điểm đang sửa trước khi nạp lại danh sách lớp tín chỉ.";
+        return false;
+    }
     ifstream tep(tenFile);
     if (!tep) {
         loi = "Không thể mở tệp lớp tín chỉ: " + tenFile;
@@ -644,28 +648,8 @@ bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, treeMH dsMonHoc, string
     return true;
 }
 
-namespace {
-
-const DiemCanLuu* TimDiemCanGhi(const DiemCanLuu ds[], int soLuong, PTRDK node) {
-    int trai = 0;
-    int phai = soLuong - 1;
-    while (trai <= phai) {
-        int giua = trai + (phai - trai) / 2;
-        string& ma = ds[giua].node->dk.MASV;
-        if (ma == node->dk.MASV) {
-            return ds[giua].node == node ? &ds[giua] : nullptr;
-        }
-        if (ma < node->dk.MASV) trai = giua + 1;
-        else phai = giua - 1;
-    }
-    return nullptr;
-}
-
-}
-
 bool GhiDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, string& loi,
-                         Loptinchi* lopNhapDiem, const DiemCanLuu diemCanLuu[],
-                         int soLuong) {
+                         Loptinchi* lopNhapDiem, const float diemMoi[]) {
     loi.clear();
     ofstream tep(tenFile);
     if (!tep) {
@@ -673,6 +657,8 @@ bool GhiDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, string& loi,
         return false;
     }
 
+    BanNhapDiem& banNhap = dsLTC.banNhap;
+    int soLuong = diemMoi == nullptr ? 0 : banNhap.soDongDaSua;
     int soDiemDaGhi = 0;
     for (int i = 0; i < dsLTC.n; ++i) {
         Loptinchi* lop = dsLTC.nodes[i];
@@ -684,10 +670,13 @@ bool GhiDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, string& loi,
             DangKy& dk = node->dk;
             float diem = dk.DIEM;
             if (lop == lopNhapDiem && soDiemDaGhi < soLuong) {
-                const DiemCanLuu* muc = TimDiemCanGhi(diemCanLuu, soLuong, node);
-                if (muc != nullptr) {
-                    diem = muc->diem;
-                    ++soDiemDaGhi;
+                for (int j = 0; j < soLuong; ++j) {
+                    int viTri = banNhap.dsDongDaSua[j];
+                    if (node == banNhap.bangDiem[viTri]) {
+                        diem = diemMoi[j];
+                        ++soDiemDaGhi;
+                        break;
+                    }
                 }
             }
             tep << dk.MASV << '|' << diem << '|'

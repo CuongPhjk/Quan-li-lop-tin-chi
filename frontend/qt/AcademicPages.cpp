@@ -36,7 +36,7 @@ void fillCombo(QComboBox* combo, Add addItems) {
 }
 
 DashboardPage::DashboardPage(const PhienBanDuLieu& versions, DS_LOP& dsLop, DS_LTC& dsLTC, int& soMonHoc)
-    : Page(versions, Subjects | Students | CreditClasses | Registrations, true),
+    : Page(versions, Subjects | ClassList | Students | CreditClasses | Registrations, true),
       dsLop_(dsLop),
       dsLTC_(dsLTC),
       soMonHoc_(soMonHoc) {
@@ -130,11 +130,11 @@ void DashboardPage::refresh() {
     const QLocale locale(QLocale::Vietnamese, QLocale::Vietnam);
     for (int i = 0; i < 4; ++i) counters_[i]->setText(locale.toString(counts[i]));
     attention_->clearRows();
-    MangKetQua<LopCanChuY> rows;
+    MangKetQua<Loptinchi*> rows;
     LayLopCanChuY(dsLTC_, rows);
     for (int i = 0; i < rows.size(); ++i) {
-        const LopCanChuY& item = rows[i];
-        int row = attention_->addRow({n(item.maLop), q(item.maMon), n(item.nhom), n(item.soDangKy), n(item.toiThieu)});
+        const Loptinchi& item = *rows[i];
+        int row = attention_->addRow({n(item.MALOPTC), q(item.MAMH), n(item.NHOM), n(item.soDangKyHieuLuc), n(item.SOSVMIN)});
         attention_->setCellWidget(row, 5, badge("Đã hủy", "red"));
     }
     GiaiPhongMangKetQua(rows);
@@ -144,7 +144,7 @@ void DashboardPage::refresh() {
 
 ReportPage::ReportPage(const PhienBanDuLieu& versions, DS_LOP& dsLop, DS_LTC& dsLTC, treeMH& dsMonHoc,
     int& soMonHoc)
-    : Page(versions, Subjects | Students | CreditClasses | Registrations | Scores), dsLop_(dsLop),
+    : Page(versions, Subjects | ClassList | Students | CreditClasses | Registrations | Scores), dsLop_(dsLop),
       dsLTC_(dsLTC),
       dsMonHoc_(dsMonHoc),
       soMonHoc_(soMonHoc) {
@@ -190,12 +190,12 @@ ReportPage::~ReportPage() {
 
 void ReportPage::refresh() {
     if (!needsRefresh()) return;
-    MangKetQua<ThongTinLop> rows;
+    MangKetQua<Lop> rows;
     LocLop(dsLop_, rows);
     fillCombo(classes_, [&rows](QComboBox& box) {
         for (int i = 0; i < rows.size(); ++i) {
-            const ThongTinLop& row = rows[i];
-            box.addItem(q(row.maLop) + " – " + q(row.tenLop), q(row.maLop));
+            const Lop& row = rows[i];
+            box.addItem(q(row.MALOP) + " – " + q(row.TENLOP), q(row.MALOP));
         }
     });
     notice_->hide();
@@ -270,7 +270,7 @@ void ReportPage::showReport(bool summary) {
         } else {
             values[2] = q(student.ho);
             values[3] = q(student.ten);
-            values[4] = grade(student.diemTrungBinh, 2);
+            values[4] = grade(student.diemTrungBinh, 1);
             table_->addRow(values.get(), columnCount, {2, 3});
         }
     }
@@ -292,13 +292,12 @@ QString scoreHeading(const QString& year, int semester, const QString& subject, 
 }
 
 ScorePage::ScorePage(PhienBanDuLieu& versions, DS_LOP& dsLop, DS_LTC& dsLTC, treeMH& dsMonHoc,
-    string& tenFileLopTinChi, BanNhapDiem& banNhap)
-    : Page(versions, Subjects | Students | CreditClasses | Registrations | Scores),
+    string& tenFileLopTinChi)
+    : Page(versions, Subjects | ClassList | Students | CreditClasses | Registrations | Scores),
       dsLop_(dsLop),
       dsLTC_(dsLTC),
       dsMonHoc_(dsMonHoc),
       tenFileLopTinChi_(tenFileLopTinChi),
-      banNhap_(banNhap),
       phienBan_(versions) {
     setStyleSheet(styleSheet() + QString::fromUtf8(PageStyles::score));
     QFrame* filters = card();
@@ -404,10 +403,11 @@ void ScorePage::populate(int from) {
 }
 
 void ScorePage::refresh() {
-    if (!needsRefresh() || CoDiemChuaLuu(banNhap_)) return;
-    populate(0);
-    if (loaded_.valid()) load(loaded_, false);
-    markRefreshed();
+    if (CoDiemChuaLuu(dsLTC_.banNhap)) return;
+    bool changed = needsRefresh();
+    if (changed) populate(0);
+    if (loaded_.valid() && (changed || dsLTC_.banNhap.maLopDangMo == 0)) load(loaded_, false);
+    if (changed) markRefreshed();
 }
 void ScorePage::loadSelected() {
     emptyNotice_->dismiss();
@@ -417,45 +417,48 @@ void ScorePage::loadSelected() {
 void ScorePage::load(Filter selection, bool notifyEmpty) {
     emptyNotice_->dismiss();
     std::string error;
-    MangKetQua<DongDiem> rows;
-    if (selection.valid()) TaiDongDiem(dsLTC_, dsLop_, banNhap_, selection.year.toStdString(), selection.semester,
-        selection.subject.toStdString(), selection.group, error, rows);
+    int soLuong = 0;
+    const PTRDK* rows = nullptr;
+    if (selection.valid()) {
+        rows = TaiBangDiem(dsLTC_, selection.year.toStdString(), selection.semester,
+                          selection.subject.toStdString(), selection.group, soLuong, error);
+    }
     if (!selection.valid() || !error.empty()) {
-        BoBanNhapDiem(banNhap_);
+        BoBanNhapDiem(dsLTC_.banNhap);
         selection = {};
         if (!error.empty()) notice_->message(q(error));
     }
     loaded_ = selection;
     table_->clearRows();
     save_->setEnabled(false);
-    int index = 0;
-    for (int i = 0; i < rows.size(); ++i) {
-        const DongDiem& item = rows[i];
-        int row = table_->addRow({n(++index), q(item.maSV), q(item.ho), q(item.ten)}, {2, 3});
+    for (int i = 0; i < soLuong; ++i) {
+        const DangKy& item = rows[i]->dk;
+        std::string ho, ten;
+        LayHoTenBangDiem(dsLop_, item.MASV, ho, ten);
+        int row = table_->addRow({n(i + 1), q(item.MASV), q(ho), q(ten)}, {2, 3});
         QLineEdit* entry = new QLineEdit;
         entry->setObjectName("scoreEditor");
         entry->setAlignment(Qt::AlignCenter);
-        QDoubleValidator* validator = new QDoubleValidator(0., 10., 2, entry);
+        QDoubleValidator* validator = new QDoubleValidator(0., 10., 1, entry);
         validator->setNotation(QDoubleValidator::StandardNotation);
         validator->setLocale(QLocale::c());
         entry->setValidator(validator);
         entry->setMaxLength(5);
         entry->setPlaceholderText("Chưa nhập");
-        if (item.diem >= 0) entry->setText(grade(item.diem));
-        connect(entry, &QLineEdit::textChanged, this, [this, viTri = item.viTriBanNhap](const QString& text) {
+        if (item.DIEM >= 0) entry->setText(grade(item.DIEM));
+        connect(entry, &QLineEdit::textChanged, this, [this, i](const QString& text) {
             std::string error;
-            if (!SuaBanNhapDiem(banNhap_, viTri, text.toStdString(), error)) { notice_->message(q(error)); return; }
-            save_->setEnabled(CoDiemChuaLuu(banNhap_));
+            if (!SuaBanNhapDiem(dsLTC_.banNhap, i, text.toStdString(), error)) { notice_->message(q(error)); return; }
+            save_->setEnabled(CoDiemChuaLuu(dsLTC_.banNhap));
         });
         table_->setCellWidget(row, 4, entry);
     }
     table_->finishRows();
-    count_->setText(QString("Hiển thị %1 sinh viên").arg(rows.size()));
+    count_->setText(QString("Hiển thị %1 sinh viên").arg(soLuong));
     classLabel_->setText(loaded_.valid()
         ? scoreHeading(loaded_.year, loaded_.semester, loaded_.subject, loaded_.group)
         : QString("Chưa chọn lớp tín chỉ"));
-    if (notifyEmpty && rows.empty() && error.empty()) emptyNotice_->message("Không có dữ liệu");
-    GiaiPhongMangKetQua(rows);
+    if (notifyEmpty && soLuong == 0 && error.empty()) emptyNotice_->message("Không có dữ liệu");
 }
 void ScorePage::printScores() {
     emptyNotice_->dismiss();
@@ -463,11 +466,10 @@ void ScorePage::printScores() {
     Filter selection = filter();
     if (!selection.valid()) { emptyNotice_->message("Không có dữ liệu"); return; }
     std::string error;
-    MangKetQua<DongDiem> rows;
-    LayDongDiemIn(dsLTC_, dsLop_, selection.year.toStdString(), selection.semester,
-                         selection.subject.toStdString(), selection.group, error, rows);
+    int soLuong;
+    const PTRDK* rows = LayBangDiemIn(dsLTC_, selection.year.toStdString(), selection.semester,
+                                    selection.subject.toStdString(), selection.group, soLuong, error);
     if (!error.empty()) {
-        GiaiPhongMangKetQua(rows);
         notice_->message(q(error));
         return;
     }
@@ -483,12 +485,12 @@ void ScorePage::printScores() {
     layout->addWidget(title);
     layout->addWidget(label(scoreHeading(selection.year, selection.semester, selection.subject, selection.group)));
     Table* table = scoreTable("Chưa có điểm đã thi");
-    int index = 0;
-    for (int i = 0; i < rows.size(); ++i) {
-        const DongDiem& row = rows[i];
-        table->addRow({n(++index), q(row.maSV), q(row.ho), q(row.ten), grade(row.diem)}, {2, 3});
+    for (int i = 0; i < soLuong; ++i) {
+        const DangKy& item = rows[i]->dk;
+        std::string ho, ten;
+        LayHoTenBangDiem(dsLop_, item.MASV, ho, ten);
+        table->addRow({n(i + 1), q(item.MASV), q(ho), q(ten), grade(item.DIEM)}, {2, 3});
     }
-    GiaiPhongMangKetQua(rows);
     table->finishRows();
     layout->addWidget(table, 1);
     QPushButton* close = button("Đóng", "primaryButton");
@@ -497,27 +499,35 @@ void ScorePage::printScores() {
     report.exec();
 }
 bool ScorePage::save() {
-    if (!CoDiemChuaLuu(banNhap_)) return true;
+    if (!CoDiemChuaLuu(dsLTC_.banNhap)) return true;
     std::string error;
-    if (!LuuDiem(dsLTC_, banNhap_, tenFileLopTinChi_, phienBan_, error)) { notice_->message(q(error)); return false; }
+    if (!LuuDiem(dsLTC_, tenFileLopTinChi_, phienBan_, error)) { notice_->message(q(error)); return false; }
     save_->setEnabled(false);
     markRefreshed();
     notice_->message("Đã lưu điểm thành công.", NoticeKind::Success);
     return true;
 }
-bool ScorePage::confirmLeave() {
-    if (!CoDiemChuaLuu(banNhap_)) return true;
-    int result = confirm(this, "Điểm chưa lưu", "Bạn có muốn lưu điểm đã sửa?", "Lưu", "Không lưu", 2);
-    if (result == QDialog::Accepted) return save();
-    if (result != 2) return false;
-    BoBanNhapDiem(banNhap_);
-    if (loaded_.valid()) load(loaded_, false);
+bool ScorePage::confirmLeave(bool closeDraft) {
+    if (CoDiemChuaLuu(dsLTC_.banNhap)) {
+        int result = confirm(this, "Điểm chưa lưu", "Bạn có muốn lưu điểm đã sửa?", "Lưu", "Không lưu", 2);
+        if (result == QDialog::Accepted) {
+            if (!save()) return false;
+        } else if (result == 2) {
+            if (!closeDraft) {
+                BoBanNhapDiem(dsLTC_.banNhap);
+                if (loaded_.valid()) load(loaded_, false);
+            }
+        } else {
+            return false;
+        }
+    }
+    if (closeDraft) BoBanNhapDiem(dsLTC_.banNhap);
     return true;
 }
 
 RegistrationPage::RegistrationPage(PhienBanDuLieu& versions, DS_LOP& dsLop, DS_LTC& dsLTC,
     treeMH& dsMonHoc, string& tenFileLopTinChi)
-    : Page(versions, Subjects | Students | CreditClasses | Registrations),
+    : Page(versions, Subjects | ClassList | Students | CreditClasses | Registrations),
       dsLop_(dsLop),
       dsLTC_(dsLTC),
       dsMonHoc_(dsMonHoc),
@@ -762,13 +772,13 @@ void RegistrationPage::fillTables() {
     clearTables();
     const string year = years_->currentData().toString().toStdString();
     const int semester = semesters_->currentData().toInt();
-    MangKetQua<LopDangKy> classes;
-    LayLopDangKy(dsLTC_, dsMonHoc_, student_.toStdString(), year, semester, classes);
-    for (int i = 0; i < classes.size(); ++i) {
-        const LopDangKy& item = classes[i];
-        const QString code = q(item.maMon);
-        const QString name = q(item.tenMon);
-        int row = available_->addRow({{}, code, name, n(item.nhom), n(item.soDangKy), n(item.soChoTrong)}, {2});
+    MangKetQua<Loptinchi*> openClasses, registeredClasses;
+    LayLopDangKy(dsLTC_, student_.toStdString(), year, semester, openClasses, registeredClasses);
+    for (int i = 0; i < openClasses.size(); ++i) {
+        const Loptinchi& item = *openClasses[i];
+        const QString name = q(LayTenMonHoc(dsMonHoc_, item.MAMH));
+        int row = available_->addRow({{}, q(item.MAMH), name, n(item.NHOM), n(item.soDangKyHieuLuc),
+                                      n(TinhSoChoTrong(item))}, {2});
         QWidget* container = new QWidget;
         QHBoxLayout* layout = new QHBoxLayout(container);
         layout->setContentsMargins(0, 0, 0, 0);
@@ -776,11 +786,16 @@ void RegistrationPage::fillTables() {
         layout->addStretch();
         layout->addWidget(radio);
         layout->addStretch();
-        selections_->addButton(radio, item.maLop);
+        selections_->addButton(radio, item.MALOPTC);
         available_->setCellWidget(row, 0, container);
-        if (item.daDangKy) registered_->addRow({code, name, n(item.nhom)}, {1});
     }
-    GiaiPhongMangKetQua(classes);
+    for (int i = 0; i < registeredClasses.size(); ++i) {
+        const Loptinchi& item = *registeredClasses[i];
+        const QString name = q(LayTenMonHoc(dsMonHoc_, item.MAMH));
+        registered_->addRow({q(item.MAMH), name, n(item.NHOM)}, {1});
+    }
+    GiaiPhongMangKetQua(openClasses);
+    GiaiPhongMangKetQua(registeredClasses);
     termLoaded_ = true;
     updateTableCounts();
 }

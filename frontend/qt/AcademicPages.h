@@ -42,9 +42,9 @@ private:
 class ScorePage : public Page {
 public:
     ScorePage(PhienBanDuLieu& versions, DS_LOP& dsLop, DS_LTC& dsLTC, treeMH& dsMonHoc,
-    string& tenFileLopTinChi, BanNhapDiem& banNhap);
+    string& tenFileLopTinChi);
     void refresh() override;
-    bool confirmLeave();
+    bool confirmLeave(bool closeDraft = false);
 private:
     struct Filter { QString year; int semester; QString subject; int group; bool valid() const; };
     Filter filter() const;
@@ -57,7 +57,6 @@ private:
     DS_LTC& dsLTC_;
     treeMH& dsMonHoc_;
     string& tenFileLopTinChi_;
-    BanNhapDiem& banNhap_;
     PhienBanDuLieu& phienBan_;
     QComboBox *years_, *semesters_, *courses_, *groups_;
     QPushButton* save_;

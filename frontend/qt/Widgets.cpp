@@ -454,12 +454,17 @@ Page::Page(const PhienBanDuLieu& versions, unsigned dependencies, bool dashboard
     setStyleSheet(QString::fromUtf8(dashboard ? PageStyles::dashboard : PageStyles::subject));
 }
 bool Page::needsRefresh() const {
+    return needsRefresh(dependencies_);
+}
+
+bool Page::needsRefresh(unsigned dependencies) const {
     return !hasDisplayedData_
-        || ((dependencies_ & Subjects) && versions_.monHoc != displayedVersions_.monHoc)
-        || ((dependencies_ & Students) && versions_.lopSinhVien != displayedVersions_.lopSinhVien)
-        || ((dependencies_ & CreditClasses) && versions_.lopTinChi != displayedVersions_.lopTinChi)
-        || ((dependencies_ & Registrations) && versions_.dangKy != displayedVersions_.dangKy)
-        || ((dependencies_ & Scores) && versions_.diem != displayedVersions_.diem);
+        || ((dependencies & Subjects) && versions_.monHoc != displayedVersions_.monHoc)
+        || ((dependencies & ClassList) && versions_.danhSachLop != displayedVersions_.danhSachLop)
+        || ((dependencies & Students) && versions_.lopSinhVien != displayedVersions_.lopSinhVien)
+        || ((dependencies & CreditClasses) && versions_.lopTinChi != displayedVersions_.lopTinChi)
+        || ((dependencies & Registrations) && versions_.dangKy != displayedVersions_.dangKy)
+        || ((dependencies & Scores) && versions_.diem != displayedVersions_.diem);
 }
 
 void Page::markRefreshed() {

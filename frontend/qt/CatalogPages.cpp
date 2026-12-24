@@ -5,10 +5,10 @@
 namespace {
 QString q(const std::string& str) { return QString::fromStdString(str); }
 QString n(int number) { return QString::number(number); }
-ThuTuDanhSach selectedOrder(const QComboBox* combo) {
-    if (combo->currentIndex() == 1) return ThuTuDanhSach::TangDan;
-    if (combo->currentIndex() == 2) return ThuTuDanhSach::GiamDan;
-    return ThuTuDanhSach::MacDinh;
+int selectedOrder(const QComboBox* combo) {
+    int order = combo->currentIndex();
+    if (order == THU_TU_TANG_DAN || order == THU_TU_GIAM_DAN) return order;
+    return THU_TU_MAC_DINH;
 }
 QVBoxLayout* column(QWidget* parent, int margin = 12, int y = 10) {
     QVBoxLayout* result = new QVBoxLayout(parent);
@@ -105,14 +105,12 @@ void pagination(QWidget* parent, QHBoxLayout* layout, int page, int count, std::
 }
 
 CatalogPage::CatalogPage(PhienBanDuLieu& versions, Kind kind, DS_LOP& dsLop, DS_LTC& dsLTC,
-    treeMH& dsMonHoc, int& soMonHoc, ThuTuMonHoc& thuTuMonHoc, string& tenFileLopSinhVien,
+    DS_MON_HOC& dsMonHoc, string& tenFileLopSinhVien,
     string& tenFileMonHoc, string& tenFileLopTinChi)
-    : Page(versions, kind == Subject ? Subjects : kind == Student ? Students : Subjects | CreditClasses),
+    : Page(versions, kind == Subject ? Subjects : kind == Student ? ClassList | Students : Subjects | CreditClasses),
       kind_(kind), dsLop_(dsLop),
       dsLTC_(dsLTC),
       dsMonHoc_(dsMonHoc),
-      soMonHoc_(soMonHoc),
-      thuTuMonHoc_(thuTuMonHoc),
       tenFileLopSinhVien_(tenFileLopSinhVien),
       tenFileMonHoc_(tenFileMonHoc),
       tenFileLopTinChi_(tenFileLopTinChi),
@@ -143,8 +141,6 @@ CatalogPage::~CatalogPage() {
     GiaiPhongMangKetQua(creditRows_);
     GiaiPhongMangKetQua(classRows_);
     GiaiPhongMangKetQua(studentRows_);
-    GiaiPhongMangKetQua(registrationsSnapshot_);
-    GiaiPhongMangKetQua(filteredRegistrations_);
 }
 
 void CatalogPage::buildList(QWidget* view) {
@@ -287,10 +283,6 @@ void CatalogPage::buildDetail(QWidget* view) {
         }
         detailCode_.clear();
         if (kind_ == Student) refresh();
-        else {
-            GiaiPhongMangKetQua(registrationsSnapshot_);
-            GiaiPhongMangKetQua(filteredRegistrations_);
-        }
     });
     detailTitle_ = label(kind_ == Student ? "Danh sách sinh viên" : "Danh sách sinh viên đăng ký", "sectionTitle");
     detailSubtitle_ = label({}, "rangeLabel");
@@ -370,10 +362,14 @@ void CatalogPage::refresh() {
     if (kind_ == CreditClass && stack_->currentIndex() != 0) {
         stack_->setCurrentIndex(0);
         detailCode_.clear();
-        GiaiPhongMangKetQua(registrationsSnapshot_);
-        GiaiPhongMangKetQua(filteredRegistrations_);
     }
     if (!needsRefresh()) return;
+    if (kind_ == Student) {
+        if (needsRefresh(ClassList)) rebuild(false, false);
+        if (stack_->currentIndex() == 1 && needsRefresh(Students)) rebuild(true, false);
+        markRefreshed();
+        return;
+    }
     if (kind_ == CreditClass) {
         fillOptions(filterBoxes_[0], [this](QComboBox& box) {
             MangKetQua<string> years;
@@ -389,14 +385,12 @@ void CatalogPage::refresh() {
         });
     }
     rebuild(false, false);
-    if (stack_ && stack_->currentIndex() == 1 && kind_ == Student) rebuild(true, false);
     markRefreshed();
 }
 
 void CatalogPage::rebuild(bool detail, bool resetPage) {
     if (detail && kind_ == CreditClass) {
-        rebuildRegistrations();
-        render(true);
+        renderRegistrations();
         return;
     }
     int& page = detail ? detailPage_ : page_;
@@ -408,24 +402,15 @@ void CatalogPage::rebuild(bool detail, bool resetPage) {
     } else if (kind_ == Subject) {
         const QVariant& theory = filters_[0];
         const QVariant& practice = filters_[1];
-        LocMonHoc(dsMonHoc_, soMonHoc_, thuTuMonHoc_, subjectRows_, submitted_.toStdString(), theory.isValid() ? theory.toInt() : -1,
-                            practice.isValid() ? practice.toInt() : -1, selectedOrder(sort_));
+        LocMonHoc(dsMonHoc_, subjectRows_, submitted_.toStdString(), theory.isValid() ? theory.toInt() : -1,
+                  practice.isValid() ? practice.toInt() : -1, selectedOrder(sort_));
     } else if (kind_ == CreditClass) {
-        LocLopTinChi(dsLTC_, dsMonHoc_, submitted_.toStdString(), filters_[0].toString().toStdString(),
+        LocLopTinChi(dsLTC_, dsMonHoc_.root, submitted_.toStdString(), filters_[0].toString().toStdString(),
                              filters_[1].toInt(), filters_[2].toInt(), creditRows_);
     } else {
         LocLop(dsLop_, classRows_, submitted_.toStdString());
     }
     render(detail);
-}
-
-void CatalogPage::rebuildRegistrations() {
-    if (detailSubmitted_.isEmpty()) {
-        GiaiPhongMangKetQua(filteredRegistrations_);
-    } else {
-        LocSinhVienDangKy(registrationsSnapshot_, detailSubmitted_.toStdString(),
-                                         filteredRegistrations_);
-    }
 }
 
 int CatalogPage::resultCount(Entity entity) const {
@@ -446,14 +431,15 @@ CatalogPage::Record CatalogPage::formatRecord(Entity entity, int index) const {
         return {id, {id, q(item.TENMH), n(item.STCLT), n(item.STCTH), n(item.tongTinChi())}, 5};
     }
     case Class: {
-        const ThongTinLop& item = classRows_[index];
-        const QString id = q(item.maLop);
-        return {id, {id, q(item.tenLop), n(item.soSinhVien)}, 3};
+        const Lop& item = classRows_[index];
+        const QString id = q(item.MALOP);
+        return {id, {id, q(item.TENLOP), n(item.soSinhVien)}, 3};
     }
     case Section: {
-        const ThongTinLopTinChi& item = creditRows_[index];
-        const QString id = n(item.maLop);
-        return {id, {id, q(item.maMon), q(item.tenMon), n(item.toiThieu), n(item.toiDa)}, 5, item.daHuy};
+        const Loptinchi& item = creditRows_[index];
+        const QString id = n(item.MALOPTC);
+        const QString tenMon = q(LayTenMonHoc(dsMonHoc_.root, item.MAMH));
+        return {id, {id, q(item.MAMH), tenMon, n(item.SOSVMIN), n(item.SOSVMAX)}, 5, item.HUYLOP};
     }
     case Person: {
         const Sinhvien& item = studentRows_[index];
@@ -464,26 +450,36 @@ CatalogPage::Record CatalogPage::formatRecord(Entity entity, int index) const {
     return {};
 }
 
+bool CatalogPage::renderRegistrations() {
+    std::string error;
+    int soLuong, tongSo;
+    bool lopDaHuy;
+    const PTRDK* rows = LaySinhVienDangKy(dsLTC_, dsLop_, detailCode_.toInt(), detailSubmitted_.toStdString(),
+                                        soLuong, tongSo, lopDaHuy, error);
+    if (!error.empty()) {
+        notice_->message(q(error));
+        return false;
+    }
+
+    detailTable_->clearRows();
+    for (int i = 0; i < soLuong; ++i) {
+        const DangKy& record = rows[i]->dk;
+        bool conHieuLuc;
+        const QString status = q(TrangThaiSinhVienDangKy(record, lopDaHuy, conHieuLuc));
+        const QString hoTen = q(LayHoTenSinhVienDangKy(dsLop_, record.MASV));
+        int row = detailTable_->addRow({q(record.MASV), hoTen, status}, {1});
+        detailTable_->setCellWidget(row, 2, badge(status, conHieuLuc ? "green" : "red", 90, true));
+        detailTable_->setRowHeight(row, 42);
+    }
+    detailTable_->finishRows();
+    detailRange_->setText(QString("Hiển thị %1 / %2 sinh viên").arg(soLuong).arg(tongSo));
+    return true;
+}
+
 void CatalogPage::render(bool detail) {
     Table* table = detail ? detailTable_ : table_;
     QLabel* range = detail ? detailRange_ : range_;
     table->clearRows();
-    if (detail && kind_ == CreditClass) {
-        const MangKetQua<DongDangKy>& rows = detailSubmitted_.isEmpty() ? registrationsSnapshot_ : filteredRegistrations_;
-        using Status = TrangThaiDangKy;
-        for (int i = 0; i < rows.size(); ++i) {
-            const DongDangKy& record = rows[i];
-            const bool cancelled = record.trangThai != Status::DangDangKy;
-            const QString status = record.trangThai == Status::DaHuyDangKy ? "Đã hủy"
-                : record.trangThai == Status::LopDaHuy ? "Lớp đã hủy" : "Đang đăng ký";
-            int row = table->addRow({q(record.maSV), q(record.hoTen), status}, {1});
-            table->setCellWidget(row, 2, badge(status, cancelled ? "red" : "green", 90, true));
-            table->setRowHeight(row, 42);
-        }
-        table->finishRows();
-        range->setText(QString("Hiển thị %1 / %2 sinh viên").arg(table->rowCount()).arg(registrationsSnapshot_.size()));
-        return;
-    }
     const Entity entity = detail ? Person : kind_ == Subject ? Course : kind_ == CreditClass ? Section : Class;
     const int pageSize = kind_ == Student ? 15 : 12;
     int& page = detail ? detailPage_ : page_;
@@ -537,13 +533,9 @@ void CatalogPage::openDetail(const QString& code) {
     } else {
         Loptinchi item{};
         if (!TimThongTinLopTinChi(dsLTC_, code.toInt(), item)) { detailCode_ = previousCode; return; }
-        std::string error;
-        LaySinhVienDangKy(dsLTC_, dsLop_, code.toInt(), error, registrationsSnapshot_);
-        if (!error.empty()) { notice_->message(q(error)); detailCode_ = previousCode; return; }
-        rebuildRegistrations();
+        if (!renderRegistrations()) { detailCode_ = previousCode; return; }
         detailSubtitle_->setText(QString("Lớp tín chỉ %1 • %2 • %3 • Học kỳ %4 • Nhóm %5")
                                  .arg(code, q(item.MAMH), q(item.NIENKHOA)).arg(item.HOCKY).arg(item.NHOM));
-        render(true);
     }
     stack_->setCurrentIndex(1);
 }
@@ -560,8 +552,8 @@ void CatalogPage::deleteRecord(Entity entity, const QString& id) {
     std::string error;
     bool ok = false;
     switch (entity) {
-    case Course: ok = XoaVaLuuMonHoc(dsMonHoc_, soMonHoc_, thuTuMonHoc_, tenFileMonHoc_, phienBan_, id.toStdString(), error); break;
-    case Section: ok = XoaVaLuuLopTinChi(dsLTC_, dsMonHoc_, tenFileLopTinChi_, phienBan_, id.toInt(), error); break;
+    case Course: ok = XoaVaLuuMonHoc(dsMonHoc_, tenFileMonHoc_, phienBan_, id.toStdString(), error); break;
+    case Section: ok = XoaVaLuuLopTinChi(dsLTC_, dsMonHoc_.root, tenFileLopTinChi_, phienBan_, id.toInt(), error); break;
     case Class: ok = XoaVaLuuLop(dsLop_, tenFileLopSinhVien_, phienBan_, id.toStdString(), error); break;
     case Person: ok = XoaVaLuuSinhVien(dsLop_, dsLTC_, tenFileLopSinhVien_, phienBan_, id.toStdString(), error); break;
     }
@@ -579,7 +571,7 @@ void CatalogPage::cancelUnderfilled() {
         notice_->message("Chọn một niên khóa và một học kỳ để hủy lớp.", NoticeKind::Warning);
         return;
     }
-    MangKetQua<LopThieuSiSo> rows;
+    MangKetQua<Loptinchi*> rows;
     LayLopThieuSiSo(dsLTC_, year.toStdString(), semester, rows);
     if (rows.empty()) {
         GiaiPhongMangKetQua(rows);
@@ -593,13 +585,12 @@ void CatalogPage::cancelUnderfilled() {
     std::unique_ptr<int[]> ids(new int[rows.size()]);
     int soLop = 0;
     for (int i = 0; i < rows.size(); ++i) {
-        const LopThieuSiSo& row = rows[i];
-        const Loptinchi& item = *row.lop;
+        const Loptinchi& item = *rows[i];
         const QString code = q(item.MAMH);
         Monhoc monHoc;
-        const QString name = TimThongTinMonHoc(dsMonHoc_, item.MAMH, monHoc) ? q(monHoc.TENMH) : QString();
+        const QString name = TimThongTinMonHoc(dsMonHoc_.root, item.MAMH, monHoc) ? q(monHoc.TENMH) : QString();
         table->addRow({n(item.MALOPTC), name.isEmpty() ? code : code + " – " + name,
-                       n(item.NHOM), n(row.soDangKy), n(item.SOSVMIN)});
+                       n(item.NHOM), n(item.soDangKyHieuLuc), n(item.SOSVMIN)});
         ids[soLop++] = item.MALOPTC;
     }
     GiaiPhongMangKetQua(rows);
@@ -814,7 +805,7 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
     if (entity == Course || entity == Class) {
         Monhoc course{};
         Lop group{};
-        if (editing && !(entity == Course ? TimThongTinMonHoc(dsMonHoc_, id.toStdString(), course)
+        if (editing && !(entity == Course ? TimThongTinMonHoc(dsMonHoc_.root, id.toStdString(), course)
                                           : TimThongTinLop(dsLop_, id.toStdString(), group))) {
             delete form;
             notice_->message("Không tìm thấy " + item + " cần cập nhật.");
@@ -854,8 +845,8 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
                 if (entity == Course) {
                     Monhoc value{code->text().toStdString(), name->text().toStdString(),
                                  theory->value(), practice->value()};
-                    ok = editing ? CapNhatVaLuuMonHoc(dsMonHoc_, thuTuMonHoc_, tenFileMonHoc_, phienBan_, id.toStdString(), value, daThayDoi, error)
-                                 : ThemVaLuuMonHoc(dsMonHoc_, soMonHoc_, dsLTC_, thuTuMonHoc_, tenFileMonHoc_, phienBan_, value, error);
+                    ok = editing ? CapNhatVaLuuMonHoc(dsMonHoc_, tenFileMonHoc_, phienBan_, id.toStdString(), value, daThayDoi, error)
+                                 : ThemVaLuuMonHoc(dsMonHoc_, dsLTC_, tenFileMonHoc_, phienBan_, value, error);
                 } else {
                     ok = editing ? CapNhatVaLuuLop(dsLop_, tenFileLopSinhVien_, phienBan_, id.toStdString(), name->text().toStdString(), daThayDoi, error)
                                  : ThemVaLuuLop(dsLop_, tenFileLopSinhVien_, phienBan_, Lop{code->text().toStdString(), name->text().toStdString()}, error);
@@ -936,7 +927,7 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
         }
         QComboBox* course = new QComboBox;
         MangKetQua<Monhoc> monHoc;
-        LocMonHoc(dsMonHoc_, soMonHoc_, thuTuMonHoc_, monHoc);
+        LocMonHoc(dsMonHoc_, monHoc);
         for (int i = 0; i < monHoc.size(); ++i) {
             const Monhoc& item = monHoc[i];
             course->addItem(q(item.MAMH) + " - " + q(item.TENMH), q(item.MAMH));
@@ -980,8 +971,8 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
                              minimum->value(), maximum->value(), false, nullptr};
             std::string error;
             bool daThayDoi = true;
-            bool ok = editing ? CapNhatVaLuuLopTinChi(dsLTC_, dsMonHoc_, tenFileLopTinChi_, phienBan_, id.toInt(), value, daThayDoi, error)
-                              : ThemVaLuuLopTinChi(dsLTC_, dsMonHoc_, tenFileLopTinChi_, phienBan_, value, error);
+            bool ok = editing ? CapNhatVaLuuLopTinChi(dsLTC_, dsMonHoc_.root, tenFileLopTinChi_, phienBan_, id.toInt(), value, daThayDoi, error)
+                              : ThemVaLuuLopTinChi(dsLTC_, dsMonHoc_.root, tenFileLopTinChi_, phienBan_, value, error);
             if (complete(ok, daThayDoi, error, group) && !editing) {
                 course->setCurrentIndex(-1);
                 year->clear();

@@ -2,8 +2,8 @@
 #include "AcademicPages.h"
 #include "CatalogPages.h"
 
-MainWindow::MainWindow(DS_LOP& dsLop, DS_LTC& dsLTC, treeMH& dsMonHoc, int& soMonHoc,
-    ThuTuMonHoc& thuTuMonHoc, PhienBanDuLieu& phienBan, BanNhapDiem& banNhap,
+MainWindow::MainWindow(DS_LOP& dsLop, DS_LTC& dsLTC, DS_MON_HOC& dsMonHoc,
+    PhienBanDuLieu& phienBan,
     string& tenFileLopSinhVien, string& tenFileMonHoc, string& tenFileLopTinChi,
     const string& error) {
     setWindowTitle("Hệ thống quản lý tín chỉ sinh viên");
@@ -16,29 +16,29 @@ MainWindow::MainWindow(DS_LOP& dsLop, DS_LTC& dsLTC, treeMH& dsMonHoc, int& soMo
         pages_->addWidget(page);
         connect(page, &Page::navigationRequested, this, &MainWindow::showPage);
     };
-    add("dashboard", new DashboardPage(phienBan, dsLop, dsLTC, soMonHoc));
-    add("subject", new CatalogPage(phienBan, CatalogPage::Subject, dsLop, dsLTC, dsMonHoc, soMonHoc,
-        thuTuMonHoc, tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi));
-    creditPage_ = new CatalogPage(phienBan, CatalogPage::CreditClass, dsLop, dsLTC, dsMonHoc, soMonHoc,
-        thuTuMonHoc, tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi);
+    add("dashboard", new DashboardPage(phienBan, dsLop, dsLTC, dsMonHoc.soMonHoc));
+    add("subject", new CatalogPage(phienBan, CatalogPage::Subject, dsLop, dsLTC, dsMonHoc,
+        tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi));
+    creditPage_ = new CatalogPage(phienBan, CatalogPage::CreditClass, dsLop, dsLTC, dsMonHoc,
+        tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi);
     add("credit_class", creditPage_);
-    add("student", new CatalogPage(phienBan, CatalogPage::Student, dsLop, dsLTC, dsMonHoc, soMonHoc,
-        thuTuMonHoc, tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi));
-    add("registration", new RegistrationPage(phienBan, dsLop, dsLTC, dsMonHoc, tenFileLopTinChi));
-    scorePage_ = new ScorePage(phienBan, dsLop, dsLTC, dsMonHoc, tenFileLopTinChi, banNhap);
+    add("student", new CatalogPage(phienBan, CatalogPage::Student, dsLop, dsLTC, dsMonHoc,
+        tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi));
+    add("registration", new RegistrationPage(phienBan, dsLop, dsLTC, dsMonHoc.root, tenFileLopTinChi));
+    scorePage_ = new ScorePage(phienBan, dsLop, dsLTC, dsMonHoc.root, tenFileLopTinChi);
     add("score", scorePage_);
-    add("report", new ReportPage(phienBan, dsLop, dsLTC, dsMonHoc, soMonHoc));
+    add("report", new ReportPage(phienBan, dsLop, dsLTC, dsMonHoc.root, dsMonHoc.soMonHoc));
     showPage("dashboard");
     if (!error.empty()) QMessageBox::warning(this, "Không thể đọc dữ liệu", QString::fromStdString(error));
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
-    if (scorePage_->confirmLeave()) event->accept();
+    if (scorePage_->confirmLeave(true)) event->accept();
     else event->ignore();
 }
 
 void MainWindow::showPage(const QString& id) {
-    if (pages_->currentWidget() == scorePage_ && id != "score" && !scorePage_->confirmLeave()) {
+    if (pages_->currentWidget() == scorePage_ && id != "score" && !scorePage_->confirmLeave(true)) {
         scorePage_->select("score");
         return;
     }

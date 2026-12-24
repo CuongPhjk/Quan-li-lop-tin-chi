@@ -100,7 +100,7 @@ class Page : public QWidget {
     Q_OBJECT
 public:
     enum DataPart : unsigned {
-        Subjects = 1, Students = 2, CreditClasses = 4, Registrations = 8, Scores = 16
+        Subjects = 1, Students = 2, CreditClasses = 4, Registrations = 8, Scores = 16, ClassList = 32
     };
     Page(const PhienBanDuLieu& versions, unsigned dependencies, bool dashboard = false);
     virtual void refresh() = 0;
@@ -109,6 +109,7 @@ signals:
     void navigationRequested(const QString& id);
 protected:
     bool needsRefresh() const;
+    bool needsRefresh(unsigned dependencies) const;
     void markRefreshed();
     QVBoxLayout* body;
     EditorPanel* editor = nullptr;

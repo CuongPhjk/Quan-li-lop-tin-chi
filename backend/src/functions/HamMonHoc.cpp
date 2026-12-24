@@ -194,11 +194,22 @@ void SapXepConTroMonHocTheoTen(treeMH danhSach[], int soLuong) {
     MergeSort(danhSach, soLuong, MonHocDungTruoc);
 }
 
-bool NapDanhSachMonHoc(treeMH& dsMonHoc, int& soMonHoc, const DS_LTC& dsLTC,
-    ThuTuMonHoc& thuTuMonHoc, string& tenFileMonHoc, PhienBanDuLieu& phienBan, string tenFile, string& loi) {
-    GiaiPhongThuTuMonHoc(thuTuMonHoc);
+static void GiaiPhongMonHocTheoTen(DS_MON_HOC& dsMonHoc) {
+    delete[] dsMonHoc.theoTen;
+    dsMonHoc.theoTen = nullptr;
+}
+
+void GiaiPhongDanhSachMonHoc(DS_MON_HOC& dsMonHoc) {
+    GiaiPhongMonHocTheoTen(dsMonHoc);
+    GiaiPhongCayMonHoc(dsMonHoc.root);
+    dsMonHoc.soMonHoc = 0;
+}
+
+bool NapDanhSachMonHoc(DS_MON_HOC& dsMonHoc, const DS_LTC& dsLTC,
+    string& tenFileMonHoc, PhienBanDuLieu& phienBan, string tenFile, string& loi) {
+    GiaiPhongMonHocTheoTen(dsMonHoc);
     ++phienBan.monHoc;
-    if (!DocDanhSachMonHoc(tenFile, dsMonHoc, soMonHoc, dsLTC, loi)) {
+    if (!DocDanhSachMonHoc(tenFile, dsMonHoc.root, dsMonHoc.soMonHoc, dsLTC, loi)) {
         return false;
     }
     tenFileMonHoc = tenFile;
@@ -212,31 +223,28 @@ static bool LuuDanhSachMonHoc(treeMH dsMonHoc, const string& tenFileMonHoc, Phie
         || GhiDanhSachMonHoc(tenFileMonHoc, dsMonHoc, loi);
 }
 
-bool ThemVaLuuMonHoc(treeMH& dsMonHoc, int& soMonHoc, const DS_LTC& dsLTC, ThuTuMonHoc& thuTuMonHoc,
+bool ThemVaLuuMonHoc(DS_MON_HOC& dsMonHoc, const DS_LTC& dsLTC,
     const string& tenFileMonHoc, PhienBanDuLieu& phienBan, Monhoc monHoc, string& loi) {
-    if (!ThemMonHoc(dsMonHoc, soMonHoc, dsLTC, monHoc, loi)) return false;
-    GiaiPhongThuTuMonHoc(thuTuMonHoc);
-    return LuuDanhSachMonHoc(dsMonHoc, tenFileMonHoc, phienBan, loi);
+    if (!ThemMonHoc(dsMonHoc.root, dsMonHoc.soMonHoc, dsLTC, monHoc, loi)) return false;
+    GiaiPhongMonHocTheoTen(dsMonHoc);
+    return LuuDanhSachMonHoc(dsMonHoc.root, tenFileMonHoc, phienBan, loi);
 }
 
-bool CapNhatVaLuuMonHoc(treeMH dsMonHoc, ThuTuMonHoc& thuTuMonHoc, const string& tenFileMonHoc,
+bool CapNhatVaLuuMonHoc(DS_MON_HOC& dsMonHoc, const string& tenFileMonHoc,
     PhienBanDuLieu& phienBan, string maMH, Monhoc duLieuMoi, bool& daThayDoi, string& loi) {
     bool doiTen;
-    if (!HieuChinhMonHoc(dsMonHoc, maMH, duLieuMoi, daThayDoi, doiTen, loi)) {
+    if (!HieuChinhMonHoc(dsMonHoc.root, maMH, duLieuMoi, daThayDoi, doiTen, loi)) {
         return false;
     }
     if (!daThayDoi) return true;
-    if (doiTen) GiaiPhongThuTuMonHoc(thuTuMonHoc);
-    return LuuDanhSachMonHoc(dsMonHoc, tenFileMonHoc, phienBan, loi);
+    if (doiTen) GiaiPhongMonHocTheoTen(dsMonHoc);
+    return LuuDanhSachMonHoc(dsMonHoc.root, tenFileMonHoc, phienBan, loi);
 }
 
-bool XoaVaLuuMonHoc(treeMH& dsMonHoc, int& soMonHoc, ThuTuMonHoc& thuTuMonHoc,
-    const string& tenFileMonHoc, PhienBanDuLieu& phienBan, string maMH, string& loi) {
-    if (!XoaMonHoc(dsMonHoc, soMonHoc, maMH, loi)) {
-        return false;
-    }
-    GiaiPhongThuTuMonHoc(thuTuMonHoc);
-    return LuuDanhSachMonHoc(dsMonHoc, tenFileMonHoc, phienBan, loi);
+bool XoaVaLuuMonHoc(DS_MON_HOC& dsMonHoc, const string& tenFileMonHoc, PhienBanDuLieu& phienBan, string maMH, string& loi) {
+    if (!XoaMonHoc(dsMonHoc.root, dsMonHoc.soMonHoc, maMH, loi)) return false;
+    GiaiPhongMonHocTheoTen(dsMonHoc);
+    return LuuDanhSachMonHoc(dsMonHoc.root, tenFileMonHoc, phienBan, loi);
 }
 
 bool TimThongTinMonHoc(treeMH dsMonHoc, string maMH, Monhoc& ketQua) {
@@ -248,44 +256,38 @@ bool TimThongTinMonHoc(treeMH dsMonHoc, string maMH, Monhoc& ketQua) {
     return true;
 }
 
-void GiaiPhongThuTuMonHoc(ThuTuMonHoc& thuTuMonHoc) {
-    delete[] thuTuMonHoc.phanTu;
-    thuTuMonHoc.phanTu = nullptr;
-    thuTuMonHoc.soLuong = 0;
+string LayTenMonHoc(treeMH dsMonHoc, const string& maMH) {
+    treeMH monHoc = TimMonHoc(dsMonHoc, maMH);
+    return monHoc == nullptr ? maMH : monHoc->mh.TENMH;
 }
 
-treeMH* LayMonHocTheoTen(treeMH dsMonHoc, int soMonHoc, ThuTuMonHoc& thuTuMonHoc, int& soLuong) {
-    if (thuTuMonHoc.phanTu == nullptr) {
-        thuTuMonHoc.phanTu = LayDanhSachMonHoc(dsMonHoc, soMonHoc, thuTuMonHoc.soLuong);
-        SapXepConTroMonHocTheoTen(thuTuMonHoc.phanTu, thuTuMonHoc.soLuong);
-    }
-    soLuong = thuTuMonHoc.soLuong;
-    return thuTuMonHoc.phanTu;
-}
-
-void LocMonHoc(treeMH dsMonHoc, int soMonHoc, ThuTuMonHoc& thuTuMonHoc, MangKetQua<Monhoc>& ketQua,
-    string tuKhoa, int lyThuyet, int thucHanh, ThuTuDanhSach thuTu) {
+void LocMonHoc(DS_MON_HOC& dsMonHoc, MangKetQua<Monhoc>& ketQua,
+    string tuKhoa, int lyThuyet, int thucHanh, int thuTu) {
     GiaiPhongMangKetQua(ketQua);
     tuKhoa = ChuyenThanhChuThuong(XoaKhoangTrangDauCuoi(tuKhoa));
-    int soLuong = 0;
-    MangKetQua<treeMH> theoMa;
-    treeMH* danhSach = nullptr;
-    if (thuTu == ThuTuDanhSach::MacDinh) {
-        theoMa.phanTu = LayDanhSachMonHoc(dsMonHoc, soMonHoc, theoMa.soLuong);
-        soLuong = theoMa.size();
-        danhSach = theoMa.begin();
+    int soMonHoc = dsMonHoc.soMonHoc;
+    int soLuong;
+    treeMH* theoMa = nullptr;
+    treeMH* danhSach;
+    if (thuTu == THU_TU_MAC_DINH) {
+        theoMa = LayDanhSachMonHoc(dsMonHoc.root, soMonHoc, soLuong);
+        danhSach = theoMa;
     } else {
-        danhSach = LayMonHocTheoTen(dsMonHoc, soMonHoc, thuTuMonHoc, soLuong);
+        if (dsMonHoc.theoTen == nullptr) {
+            dsMonHoc.theoTen = LayDanhSachMonHoc(dsMonHoc.root, soMonHoc, soLuong);
+            SapXepConTroMonHocTheoTen(dsMonHoc.theoTen, soLuong);
+        }
+        danhSach = dsMonHoc.theoTen;
     }
 
-    if (soLuong > 0) ketQua.phanTu = new Monhoc[soLuong];
-    bool giamDan = thuTu == ThuTuDanhSach::GiamDan;
-    for (int i = 0; i < soLuong; ++i) {
-        Monhoc& mon = danhSach[giamDan ? soLuong - 1 - i : i]->mh;
+    if (soMonHoc > 0) ketQua.phanTu = new Monhoc[soMonHoc];
+    bool giamDan = thuTu == THU_TU_GIAM_DAN;
+    for (int i = 0; i < soMonHoc; ++i) {
+        Monhoc& mon = danhSach[giamDan ? soMonHoc - 1 - i : i]->mh;
         if ((lyThuyet >= 0 && mon.STCLT != lyThuyet) || (thucHanh >= 0 && mon.STCTH != thucHanh)) continue;
         if (ChuaTuKhoa(mon.MAMH, tuKhoa) || ChuaTuKhoa(mon.TENMH, tuKhoa)) ketQua[ketQua.soLuong++] = mon;
     }
-    GiaiPhongMangKetQua(theoMa);
+    delete[] theoMa;
 }
 
 void GiaiPhongCayMonHoc(treeMH& root)

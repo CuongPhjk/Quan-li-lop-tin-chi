@@ -5,11 +5,8 @@
 struct DuLieuKiemThu {
     DS_LOP dsLop{};
     DS_LTC dsLopTinChi{};
-    treeMH dsMonHoc = nullptr;
-    int n = 0;
-    ThuTuMonHoc thuTuMonHoc;
+    DS_MON_HOC dsMonHoc;
     PhienBanDuLieu phienBanDuLieu;
-    BanNhapDiem banNhap;
     string tenFileMonHoc, tenFileLopSinhVien, tenFileLopTinChi;
 
     DuLieuKiemThu() = default;
@@ -17,20 +14,18 @@ struct DuLieuKiemThu {
     DuLieuKiemThu& operator=(const DuLieuKiemThu&) = delete;
 
     ~DuLieuKiemThu() {
-        BoBanNhapDiem(banNhap);
         clear();
     }
 
     void clear() {
-        GiaiPhongThuTuMonHoc(thuTuMonHoc);
-        GiaiPhongDanhSachLopTinChi(dsLopTinChi, dsMonHoc);
+        GiaiPhongDanhSachLopTinChi(dsLopTinChi, dsMonHoc.root);
         GiaiPhongDanhSachLop(dsLop);
-        GiaiPhongCayMonHoc(dsMonHoc);
-        n = 0;
+        GiaiPhongDanhSachMonHoc(dsMonHoc);
         tenFileMonHoc.clear();
         tenFileLopSinhVien.clear();
         tenFileLopTinChi.clear();
         ++phienBanDuLieu.monHoc;
+        ++phienBanDuLieu.danhSachLop;
         ++phienBanDuLieu.lopSinhVien;
         ++phienBanDuLieu.lopTinChi;
         ++phienBanDuLieu.dangKy;

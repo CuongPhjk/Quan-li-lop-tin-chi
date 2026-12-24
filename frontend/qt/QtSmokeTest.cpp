@@ -1,6 +1,9 @@
 #include "MainWindow.h"
 #include "../../tests/cpp/DuLieuKiemThu.h"
 
+#include <QClipboard>
+#include <QKeyEvent>
+
 #include <memory>
 
 #include <stdexcept>
@@ -11,14 +14,14 @@ void check(bool ok, const char* text) {
 }
 void napDuLieu(DuLieuKiemThu& data, const QDir& directory) {
     string error;
-    check(NapDanhSachMonHoc(data.dsMonHoc, data.n, data.dsLopTinChi, data.thuTuMonHoc,
+    check(NapDanhSachMonHoc(data.dsMonHoc, data.dsLopTinChi,
                            data.tenFileMonHoc, data.phienBanDuLieu,
                            directory.filePath("monhoc.txt").toStdString(), error),
           "Cannot load fixture subjects");
     check(NapDanhSachLopSinhVien(data.dsLop, data.tenFileLopSinhVien, data.phienBanDuLieu,
                                directory.filePath("lopsinhvien.txt").toStdString(), error),
           "Cannot load fixture students");
-    check(NapDanhSachLopTinChi(data.dsLopTinChi, data.dsMonHoc, data.tenFileLopTinChi, data.phienBanDuLieu,
+    check(NapDanhSachLopTinChi(data.dsLopTinChi, data.dsMonHoc.root, data.tenFileLopTinChi, data.phienBanDuLieu,
                              directory.filePath("loptinchi.txt").toStdString(), error),
           "Cannot load fixture credit classes");
 }
@@ -79,8 +82,8 @@ int main(int argc, char** argv) {
             check(directory.mkpath("."), "Cannot create screenshot directory");
             auto data = std::make_unique<DuLieuKiemThu>();
             napDuLieu(*data, QDir(QString::fromUtf8(QLTC_SOURCE_DATA_DIR)));
-            MainWindow window(data->dsLop, data->dsLopTinChi, data->dsMonHoc, data->n,
-                              data->thuTuMonHoc, data->phienBanDuLieu, data->banNhap,
+            MainWindow window(data->dsLop, data->dsLopTinChi, data->dsMonHoc,
+                              data->phienBanDuLieu,
                               data->tenFileLopSinhVien, data->tenFileMonHoc, data->tenFileLopTinChi, {});
             window.show();
             for (int width : {1050, 1536}) {
@@ -113,17 +116,19 @@ int main(int argc, char** argv) {
                 + "|Lê Văn|Zung|Nam|0912345678\n";
         studentData += "#\n";
         seed(root, "lopsinhvien.txt", studentData);
-        seed(root, "loptinchi.txt", "1|INT101|" + year + "|1|1|1|30|0\nN26DCCN001|6.5|0\n#\n"
+        seed(root, "loptinchi.txt", "1|INT101|" + year + "|1|1|1|30|0\nN26DCCN001|6.56|0\nN26DCCN003|-1|1\n#\n"
             "2|INT102|" + year + "|1|1|1|30|0\n#\n"
             "3|INT101|" + year + "|2|1|1|30|0\n#\n"
             "4|INT102|" + previousYear + "|1|1|1|30|0\n#\n");
         auto data = std::make_unique<DuLieuKiemThu>();
         napDuLieu(*data, root);
-        MainWindow window(data->dsLop, data->dsLopTinChi, data->dsMonHoc, data->n,
-                          data->thuTuMonHoc, data->phienBanDuLieu, data->banNhap,
+        MainWindow window(data->dsLop, data->dsLopTinChi, data->dsMonHoc,
+                          data->phienBanDuLieu,
                           data->tenFileLopSinhVien, data->tenFileMonHoc, data->tenFileLopTinChi, {});
         window.show();
         auto* view = navigate(window, "credit_class");
+        check(table(view)->item(0, 2) && table(view)->item(0, 2)->text() == "Lập trình",
+              "Credit class table did not display the subject name");
         QPersistentModelIndex creditBeforeSubjectChange(table(view)->model()->index(0, 0));
         view = navigate(window, "subject");
         check(table(view)->rowCount() == 12, "First subject page did not load");
@@ -154,8 +159,39 @@ int main(int argc, char** argv) {
         view = navigate(window, "subject");
         check(subjectAfterAdd.isValid(), "A subject edit was refreshed a second time on navigation");
 
+        fieldAt(view, "Tìm theo mã hoặc tên môn học...")->clear();
+        findButton(view, "Lọc")->click();
+        auto* subjectOrder = find<QComboBox>(view, [](auto* item) { return item->itemText(1) == "Tên môn A → Z"; });
+        subjectOrder->setCurrentIndex(1);
+        check(table(view)->item(0, 1)->text() == "INT102", "Subject list was not sorted by name");
+        findButton(view, "Thêm môn học")->click();
+        fieldAt(view, "Ví dụ: INT101")->setText("INT104");
+        fieldAt(view, "Nhập tên môn học")->setText("An toàn thông tin");
+        findButton(view, "Lưu")->click();
+        check(table(view)->item(0, 1)->text() == "INT104", "Adding a subject left the sorted list stale");
+
+        auto* editCell = table(view)->cellWidget(0, 6);
+        find<QPushButton>(view, [editCell](auto* item) {
+            return editCell->isAncestorOf(item) && item->toolTip() == "Cập nhật môn học";
+        })->click();
+        fieldAt(view, "Nhập tên môn học")->setText("Xác suất");
+        findButton(view, "Lưu")->click();
+        check(table(view)->item(0, 1)->text() == "INT102", "Renaming a subject did not reorder the list");
+        subjectOrder->setCurrentIndex(2);
+        check(table(view)->item(0, 1)->text() == "INT104", "Reversing the subject order failed after rename");
+
+        auto* deleteCell = table(view)->cellWidget(0, 6);
+        dialogChoice(true);
+        find<QPushButton>(view, [deleteCell](auto* item) {
+            return deleteCell->isAncestorOf(item) && item->toolTip() == "Xóa môn học";
+        })->click();
+        check(table(view)->item(0, 1)->text() != "INT104", "Deleting a subject left the sorted list stale");
+        QPersistentModelIndex subjectBeforeOtherChanges(table(view)->model()->index(0, 1));
+
         view = navigate(window, "student");
-        emit table(view)->cellDoubleClicked(0, 1);
+        auto* classTable = table(view);
+        QPersistentModelIndex classBeforePhoneEdit(classTable->model()->index(0, 1));
+        emit classTable->cellDoubleClicked(0, 1);
         check(table(view)->rowCount() == 15, "First student detail page did not load");
         findButton(view, "2")->click();
         check(table(view)->rowCount() == 1 && table(view)->item(0, 0)->text() == "16"
@@ -167,13 +203,50 @@ int main(int argc, char** argv) {
         findButton(view, "Tìm kiếm")->click();
         check(table(view)->rowCount() == 1 && table(view)->item(0, 1)->text() == "N26DCCN002",
               "Vietnamese student search did not return the matching student");
+
+        find<QPushButton>(view, [](auto* item) { return item->toolTip() == "Cập nhật sinh viên"; })->click();
+        fieldAt(view, "Số điện thoại từ 9 đến 11 chữ số")->setText("0901234567");
+        findButton(view, "Lưu")->click();
+        check(table(view)->item(0, 5)->text() == "0901234567", "Student phone change did not refresh the detail table");
+        check(classBeforePhoneEdit.isValid() && classTable->item(0, 3)->text() == "16",
+              "Student phone change rebuilt the class list");
+
+        string studentError;
+        check(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "D26CQCN01",
+              {"N26DCCN017", "Lê Văn", "An", "Nam", "0901234567"}, studentError), "Cannot add a test student");
+        view->refresh();
+        check(!classBeforePhoneEdit.isValid() && classTable->item(0, 3)->text() == "17",
+              "Adding a student did not refresh the class size");
+        check(XoaVaLuuSinhVien(data->dsLop, data->dsLopTinChi, data->tenFileLopSinhVien, data->phienBanDuLieu,
+              "N26DCCN017", studentError), "Cannot remove the test student");
+        view->refresh();
+        check(classTable->item(0, 3)->text() == "16", "Removing a student did not refresh the class size");
+
         view = navigate(window, "credit_class");
         emit table(view)->cellDoubleClicked(0, 0);
-        check(table(view)->rowCount() == 1, "Credit class detail did not load");
+        check(table(view)->rowCount() == 2, "Credit class detail did not load");
+        check(table(view)->item(0, 1)->text() == "Nguyễn Văn An" && table(view)->item(0, 2)->text() == "Đang đăng ký",
+              "Credit class detail did not display the student's name and registration status");
+        check(table(view)->item(1, 2)->text() == "Đã hủy", "Cancelled registration label changed");
+        auto* activeBadge = table(view)->cellWidget(0, 2);
+        auto* cancelledBadge = table(view)->cellWidget(1, 2);
+        auto* activeLabel = activeBadge ? activeBadge->findChild<QLabel*>() : nullptr;
+        auto* cancelledLabel = cancelledBadge ? cancelledBadge->findChild<QLabel*>() : nullptr;
+        check(activeLabel && activeLabel->text() == "Đang đăng ký" && activeLabel->styleSheet().contains("#15803d"),
+              "Active registration must have the green badge");
+        check(cancelledLabel && cancelledLabel->text() == "Đã hủy" && cancelledLabel->styleSheet().contains("#dc2626"),
+              "Cancelled registration must have the red badge");
         fieldAt(view, "Tìm theo mã sinh viên hoặc tên...")->setText("NGUYỄN");
         findButton(view, "Tìm kiếm")->click();
         check(table(view)->rowCount() == 1 && table(view)->item(0, 0)->text() == "N26DCCN001",
               "Roster name search did not return the enrolled student");
+        auto* rosterSearch = fieldAt(view, "Tìm theo mã sinh viên hoặc tên...");
+        rosterSearch->setText("KHONGTONTAI");
+        findButton(view, "Tìm kiếm")->click();
+        check(table(view)->rowCount() == 0, "Roster search did not clear rows when nothing matched");
+        rosterSearch->clear();
+        findButton(view, "Tìm kiếm")->click();
+        check(table(view)->rowCount() == 2, "Clearing the roster search did not restore all registrations");
         view = navigate(window, "registration");
         auto* studentInput = fieldAt(view, "Nhập mã sinh viên...");
         auto* semester = find<QComboBox>(view, [](auto* item) { return item->currentText() == "Học kỳ 1"; });
@@ -222,6 +295,9 @@ int main(int argc, char** argv) {
         chooseFirst();
         dialogChoice(true);
         findButton(view, "Xác nhận đăng ký")->click();
+        auto* registered = find<QTableWidget>(view, [](auto* item) { return item->columnCount() == 3; });
+        check(registered->rowCount() == 1 && registered->item(0, 0)->text() == "INT101"
+              && registered->item(0, 1)->text() == "Lập trình", "Registered table did not display the new registration");
 
         view = navigate(window, "score");
         auto* scoreSemester = find<QComboBox>(view, [](auto* item) {
@@ -234,22 +310,43 @@ int main(int argc, char** argv) {
         findButton(view, "Hiển thị danh sách")->click();
         auto* grades = table(view);
         check(grades->rowCount() == 2, "Score page did not load the saved registration");
+        check(grades->item(0, 2)->text() == "Nguyễn Văn" && grades->item(0, 3)->text() == "An",
+              "Score page did not load the student's name");
         auto* grade = qobject_cast<QLineEdit*>(grades->cellWidget(0, 4));
-        check(grade && grade->text() == "6.5", "Saved grade did not appear");
-        grade->setText("8.5");
+        check(grade && grade->text() == "6.56", "Previously saved grade must retain its precision");
+        view = navigate(window, "report");
+        findButton(view, "Điểm trung bình khóa học")->click();
+        check(table(view)->item(0, 4) && table(view)->item(0, 4)->text() == "6.6",
+              "Course average must round previously saved grades to one decimal place");
+
+        view = navigate(window, "score");
+        grade = qobject_cast<QLineEdit*>(table(view)->cellWidget(0, 4));
+        check(grade && grade->text() == "6.56", "Reopening the editor must preserve the saved grade");
+        grade->selectAll();
+        grade->insert("8.5");
+        check(grade->text() == "8.5" && grade->hasAcceptableInput(), "One decimal place must be accepted");
+        QKeyEvent extraDigit(QEvent::KeyPress, Qt::Key_6, Qt::NoModifier, "6");
+        QApplication::sendEvent(grade, &extraDigit);
+        check(grade->text() == "8.5", "Typing a second decimal place must be rejected");
+        grade->selectAll();
+        QApplication::clipboard()->setText("8.56");
+        grade->paste();
+        check(grade->text() == "8.5", "Pasting a second decimal place must be rejected");
         dialogChoice(false);
-        check(navigate(window, "report") == view, "Cancelling navigation must keep the draft open");
+        check(navigate(window, "report") == view && CoDiemChuaLuu(data->dsLopTinChi.banNhap),
+              "Cancelling navigation must keep the draft open");
         dialogChoice(true);
         view = navigate(window, "report");
+        check(data->dsLopTinChi.banNhap.bangDiem == nullptr, "Leaving the score page must close the draft");
         findButton(view, "Bảng điểm tổng kết")->click();
         check(table(view)->item(0, 3) && table(view)->item(0, 3)->text() == "8.5", "Saved grade did not reach the report");
         findButton(view, "Điểm trung bình khóa học")->click();
-        check(table(view)->item(0, 4) && table(view)->item(0, 4)->text() == "8.50", "Course average did not use the saved grade");
+        check(table(view)->item(0, 4) && table(view)->item(0, 4)->text() == "8.5", "Course average must round to one decimal place");
         QPersistentModelIndex reportResult(table(view)->model()->index(0, 4));
         view = navigate(window, "subject");
-        check(subjectAfterAdd.isValid(), "Unrelated registration or grade changes refreshed the subject table");
+        check(subjectBeforeOtherChanges.isValid(), "Unrelated registration or grade changes refreshed the subject table");
         view = navigate(window, "report");
-        check(reportResult.isValid() && table(view)->item(0, 4)->text() == "8.50",
+        check(reportResult.isValid() && table(view)->item(0, 4)->text() == "8.5",
               "Unchanged report was discarded during navigation");
 
         view = navigate(window, "score");
@@ -282,11 +379,12 @@ int main(int argc, char** argv) {
         check(grade && grade->text() == "8.5", "Discarding a draft must restore the saved grade");
         grade->setText("9.5");
         dialogChoice(false);
-        check(!window.close() && CoDiemChuaLuu(data->banNhap), "Cancelling exit must keep the draft");
+        check(!window.close() && CoDiemChuaLuu(data->dsLopTinChi.banNhap), "Cancelling exit must keep the draft");
         QTimer::singleShot(0, [] {
             if (auto* prompt = qobject_cast<QDialog*>(QApplication::activeModalWidget())) prompt->done(2);
         });
-        check(window.close() && !CoDiemChuaLuu(data->banNhap), "Discarding the draft must allow exit");
+        check(window.close() && data->dsLopTinChi.banNhap.bangDiem == nullptr,
+              "Discarding the draft must allow exit and close the draft");
         return 0;
     } catch (const std::exception& error) {
         qCritical("%s", error.what());

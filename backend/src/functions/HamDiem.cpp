@@ -1,5 +1,4 @@
 #include "../KhaiBao.h"
-#include "../utils/MergeSort.h"
 
 #include <cstdlib>
 #include <sstream>
@@ -116,10 +115,6 @@ void GomDiem(DS_LTC& dsLTC, treeMH dsMonHoc, int soMonHoc, PTRSV sinhVien[], int
 
 namespace {
 
-bool DiemCanLuuDungTruoc(const DiemCanLuu& trai, const DiemCanLuu& phai) {
-    return trai.node->dk.MASV < phai.node->dk.MASV;
-}
-
 bool DocDiemNhap(string noiDung, float& diem) {
     string chuoi = XoaKhoangTrangDauCuoi(noiDung);
     if (chuoi.empty()) {
@@ -140,11 +135,6 @@ string DiemThanhChuoi(float diem) {
 
 }
 
-PTRSV TimSinhVienTheoMa(DS_LOP& dsLop, string maSV) {
-    int viTriLop;
-    return TimSinhVienToanTruong(dsLop, maSV, viTriLop);
-}
-
 void BoBanNhapDiem(BanNhapDiem& banNhap) {
     delete[] banNhap.bangDiem;
     delete[] banNhap.diemDangNhap;
@@ -161,8 +151,9 @@ void BoBanNhapDiem(BanNhapDiem& banNhap) {
     banNhap.nhomDangMo = 0;
 }
 
-DangKy* TaiBangDiem(DS_LTC& dsLTC, BanNhapDiem& banNhap, string nienKhoa, int hocKy, string maMH,
+const PTRDK* TaiBangDiem(DS_LTC& dsLTC, string nienKhoa, int hocKy, string maMH,
     int nhom, int& soLuong, string& loi) {
+    BanNhapDiem& banNhap = dsLTC.banNhap;
     loi.clear();
     soLuong = 0;
     if (CoDiemChuaLuu(banNhap)) {
@@ -189,13 +180,13 @@ DangKy* TaiBangDiem(DS_LTC& dsLTC, BanNhapDiem& banNhap, string nienKhoa, int ho
     soLuong = banNhap.soDong;
     if (banNhap.soDong == 0) return nullptr;
 
-    banNhap.bangDiem = new DangKy[banNhap.soDong];
+    banNhap.bangDiem = new PTRDK[banNhap.soDong];
     banNhap.diemDangNhap = new string[banNhap.soDong];
     banNhap.dsDongDaSua = new int[banNhap.soDong];
     int viTri = 0;
     for (PTRDK node = lop->dssvdk; node != nullptr; node = node->next) {
         if (node->dk.HUYDK) continue;
-        banNhap.bangDiem[viTri] = node->dk;
+        banNhap.bangDiem[viTri] = node;
         banNhap.diemDangNhap[viTri] = DiemThanhChuoi(node->dk.DIEM);
         ++viTri;
     }
@@ -204,7 +195,7 @@ DangKy* TaiBangDiem(DS_LTC& dsLTC, BanNhapDiem& banNhap, string nienKhoa, int ho
 
 static bool DongDiemDaSua(const BanNhapDiem& banNhap, int viTri) {
     float diem;
-    return !DocDiemNhap(banNhap.diemDangNhap[viTri], diem) || diem != banNhap.bangDiem[viTri].DIEM;
+    return !DocDiemNhap(banNhap.diemDangNhap[viTri], diem) || diem != banNhap.bangDiem[viTri]->dk.DIEM;
 }
 
 bool SuaBanNhapDiem(BanNhapDiem& banNhap, int viTri, string diemNhap, string& loi) {
@@ -242,8 +233,9 @@ bool CoDiemChuaLuu(const BanNhapDiem& banNhap) {
     return banNhap.soDongDaSua > 0;
 }
 
-bool LuuDiem(DS_LTC& dsLTC, BanNhapDiem& banNhap, const string& tenFileLopTinChi,
+bool LuuDiem(DS_LTC& dsLTC, const string& tenFileLopTinChi,
     PhienBanDuLieu& phienBan, string& loi) {
+    BanNhapDiem& banNhap = dsLTC.banNhap;
     loi.clear();
     if (!CoDiemChuaLuu(banNhap)) {
         loi = "Không có điểm nào thay đổi.";
@@ -262,80 +254,60 @@ bool LuuDiem(DS_LTC& dsLTC, BanNhapDiem& banNhap, const string& tenFileLopTinChi
     }
 
     int soLuong = banNhap.soDongDaSua;
-    DiemCanLuu* diemCanLuu = new DiemCanLuu[soLuong];
+    float* diemMoi = new float[soLuong];
     for (int i = 0; i < soLuong; ++i) {
         int viTri = banNhap.dsDongDaSua[i];
-        string& maSV = banNhap.bangDiem[viTri].MASV;
-        float diem;
-        if (!DocDiemNhap(banNhap.diemDangNhap[viTri], diem)) {
-            loi = "Điểm của sinh viên " + maSV + " phải từ 0 đến 10.";
-            delete[] diemCanLuu;
+        PTRDK node = banNhap.bangDiem[viTri];
+        if (!DocDiemNhap(banNhap.diemDangNhap[viTri], diemMoi[i])) {
+            loi = "Điểm của sinh viên " + node->dk.MASV + " phải từ 0 đến 10.";
+            delete[] diemMoi;
             return false;
         }
-        int viTriDangKy;
-        PTRDK node = TimDangKy(dsLTC, banNhap.maLopDangMo, maSV, viTriDangKy);
-        if (node == nullptr || node->dk.HUYDK) {
+        if (node->dk.HUYDK) {
             loi = "Có sinh viên không còn đăng ký trong lớp tín chỉ này.";
-            delete[] diemCanLuu;
+            delete[] diemMoi;
             return false;
         }
-        diemCanLuu[i] = {node, diem, viTri};
     }
 
-    if (!tenFileLopTinChi.empty()) {
-        // Tìm điểm cần ghi theo mã sinh viên, kể cả khi file được nạp lại theo thứ tự khác.
-        MergeSort(diemCanLuu, soLuong, DiemCanLuuDungTruoc);
-        if (!GhiDanhSachLopTinChi(tenFileLopTinChi, dsLTC, loi, lop, diemCanLuu, soLuong)) {
-            delete[] diemCanLuu;
-            return false;
-        }
+    if (!tenFileLopTinChi.empty()
+        && !GhiDanhSachLopTinChi(tenFileLopTinChi, dsLTC, loi, lop, diemMoi)) {
+        delete[] diemMoi;
+        return false;
     }
     for (int i = 0; i < soLuong; ++i) {
-        DiemCanLuu& muc = diemCanLuu[i];
-        muc.node->dk.DIEM = muc.diem;
-        banNhap.bangDiem[muc.viTriBanNhap].DIEM = muc.diem;
+        int viTri = banNhap.dsDongDaSua[i];
+        banNhap.bangDiem[viTri]->dk.DIEM = diemMoi[i];
     }
     ++phienBan.diem;
     banNhap.soDongDaSua = 0;
-    delete[] diemCanLuu;
+    delete[] diemMoi;
     return true;
 }
 
-static DongDiem TaoDongDiem(DS_LOP& dsLop, const DangKy& dangKy) {
-    nodeSV* sinhVien = TimSinhVienTheoMa(dsLop, dangKy.MASV);
-    return {dangKy.MASV, sinhVien ? sinhVien->sv.HO : "",
-            sinhVien ? sinhVien->sv.TEN : "(Không tìm thấy sinh viên)", dangKy.DIEM};
+void LayHoTenBangDiem(DS_LOP& dsLop, const string& maSV, string& ho, string& ten) {
+    PTRSV sinhVien = TimSinhVienTheoMa(dsLop, maSV);
+    ho = sinhVien ? sinhVien->sv.HO : "";
+    ten = sinhVien ? sinhVien->sv.TEN : "(Không tìm thấy sinh viên)";
 }
 
-void TaiDongDiem(DS_LTC& dsLTC, DS_LOP& dsLop, BanNhapDiem& banNhap, string nienKhoa, int hocKy,
-    string maMH, int nhom, string& loi, MangKetQua<DongDiem>& ketQua) {
-    GiaiPhongMangKetQua(ketQua);
-    int soLuong = 0;
-    DangKy* danhSach = TaiBangDiem(dsLTC, banNhap, nienKhoa, hocKy, maMH, nhom, soLuong, loi);
-    if (soLuong > 0) ketQua.phanTu = new DongDiem[soLuong];
-    for (int i = 0; i < soLuong; ++i) {
-        ketQua[i] = TaoDongDiem(dsLop, danhSach[i]);
-        ketQua[i].viTriBanNhap = i;
-        ++ketQua.soLuong;
-    }
-}
-
-void LayDongDiemIn(DS_LTC& dsLTC, DS_LOP& dsLop, string nienKhoa, int hocKy, string maMH, int nhom,
-    string& loi, MangKetQua<DongDiem>& ketQua) {
-    GiaiPhongMangKetQua(ketQua);
+const PTRDK* LayBangDiemIn(DS_LTC& dsLTC, string nienKhoa, int hocKy, string maMH, int nhom,
+    int& soLuong, string& loi) {
     loi.clear();
+    soLuong = 0;
     Loptinchi* lop = TimLopTinChi(dsLTC, nienKhoa, hocKy, maMH, nhom);
     if (lop == nullptr || lop->HUYLOP) {
         loi = "Không tìm thấy lớp tín chỉ còn hiệu lực.";
-        return;
+        return nullptr;
     }
 
-    if (lop->soDangKyHieuLuc > 0) ketQua.phanTu = new DongDiem[lop->soDangKyHieuLuc];
+    PTRDK* danhSach = ChuanBiMangSinhVienDangKy(dsLTC, lop->soDangKyHieuLuc);
     for (PTRDK node = lop->dssvdk; node != nullptr; node = node->next) {
         if (!node->dk.HUYDK && DiemHopLe(node->dk.DIEM)) {
-            ketQua[ketQua.soLuong++] = TaoDongDiem(dsLop, node->dk);
+            danhSach[soLuong++] = node;
         }
     }
+    return soLuong > 0 ? danhSach : nullptr;
 }
 
 void LapBaoCaoDiem(DS_LOP& dsLop, DS_LTC& dsLTC, treeMH dsMonHoc, int soMonHoc, string maLop,

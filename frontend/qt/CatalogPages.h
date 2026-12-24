@@ -6,8 +6,8 @@
 class CatalogPage : public Page {
 public:
     enum Kind { Subject, CreditClass, Student };
-    CatalogPage(PhienBanDuLieu& versions, Kind kind, DS_LOP& dsLop, DS_LTC& dsLTC, treeMH& dsMonHoc,
-    int& soMonHoc, ThuTuMonHoc& thuTuMonHoc, string& tenFileLopSinhVien, string& tenFileMonHoc,
+    CatalogPage(PhienBanDuLieu& versions, Kind kind, DS_LOP& dsLop, DS_LTC& dsLTC, DS_MON_HOC& dsMonHoc,
+    string& tenFileLopSinhVien, string& tenFileMonHoc,
     string& tenFileLopTinChi);
     ~CatalogPage() override;
     void refresh() override;
@@ -27,7 +27,7 @@ private:
     void render(bool detail);
     int resultCount(Entity entity) const;
     Record formatRecord(Entity entity, int index) const;
-    void rebuildRegistrations();
+    bool renderRegistrations();
     void openDetail(const QString& code);
     void openForm(Entity entity, const QString& code = {});
     void deleteRecord(Entity entity, const QString& code);
@@ -36,9 +36,7 @@ private:
     Kind kind_;
     DS_LOP& dsLop_;
     DS_LTC& dsLTC_;
-    treeMH& dsMonHoc_;
-    int& soMonHoc_;
-    ThuTuMonHoc& thuTuMonHoc_;
+    DS_MON_HOC& dsMonHoc_;
     string& tenFileLopSinhVien_;
     string& tenFileMonHoc_;
     string& tenFileLopTinChi_;
@@ -55,10 +53,9 @@ private:
     NotificationBanner *notice_, *detailNotice_ = nullptr;
     QTimer searchError_;
     MangKetQua<Monhoc> subjectRows_;
-    MangKetQua<ThongTinLopTinChi> creditRows_;
-    MangKetQua<ThongTinLop> classRows_;
+    MangKetQua<Loptinchi> creditRows_;
+    MangKetQua<Lop> classRows_;
     MangKetQua<Sinhvien> studentRows_;
-    MangKetQua<DongDangKy> registrationsSnapshot_, filteredRegistrations_;
     QString submitted_, detailSubmitted_, detailCode_;
     int page_ = 1, detailPage_ = 1;
 };

@@ -26,21 +26,21 @@ int main() {
     delete[] byName;
     assert(LaySinhVienTheoMa(data->dsLop, "L1", count) == sorted);
     MangKetQua<Sinhvien> theoTen;
-    LocSinhVien(data->dsLop, " l1 ", "", ThuTuDanhSach::MacDinh, theoTen);
+    LocSinhVien(data->dsLop, " l1 ", "", THU_TU_MAC_DINH, theoTen);
     assert(theoTen.size() == 3 && theoTen[0].MASV == "SV3"
         && theoTen[1].MASV == "SV2" && theoTen[2].MASV == "SV1");
     MangKetQua<Sinhvien> locTheoTen;
-    LocSinhVien(data->dsLop, "L1", " lE bInH ", ThuTuDanhSach::MacDinh, locTheoTen);
+    LocSinhVien(data->dsLop, "L1", " lE bInH ", THU_TU_MAC_DINH, locTheoTen);
     assert(locTheoTen.size() == 1 && locTheoTen[0].MASV == "SV2");
     MangKetQua<Sinhvien> locTheoMa;
-    LocSinhVien(data->dsLop, "L1", "sv1", ThuTuDanhSach::MacDinh, locTheoMa);
+    LocSinhVien(data->dsLop, "L1", "sv1", THU_TU_MAC_DINH, locTheoMa);
     assert(locTheoMa.size() == 1 && locTheoMa[0].MASV == "SV1");
     assert(LaySinhVienTheoMa(data->dsLop, "L1", count) == sorted);
     assert(data->dsLop.nodes[0].dssv == originalHead && originalHead->next == originalNext);
     MangKetQua<Sinhvien> ketQuaSinhVien;
-    LocSinhVien(data->dsLop, "L2", "", ThuTuDanhSach::MacDinh, ketQuaSinhVien);
+    LocSinhVien(data->dsLop, "L2", "", THU_TU_MAC_DINH, ketQuaSinhVien);
     assert(ketQuaSinhVien.empty());
-    LocSinhVien(data->dsLop, "missing", "", ThuTuDanhSach::MacDinh, ketQuaSinhVien);
+    LocSinhVien(data->dsLop, "missing", "", THU_TU_MAC_DINH, ketQuaSinhVien);
     assert(ketQuaSinhVien.empty());
     assert(data->dsLop.dsTheoMa == sorted && data->dsLop.maLopDangGiu == "L1");
     assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu,

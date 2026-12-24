@@ -78,6 +78,11 @@ PTRSV TimSinhVienToanTruong(
     return dsLop.dsTraCuu[viTri].node;
 }
 
+PTRSV TimSinhVienTheoMa(DS_LOP& dsLop, string maSV) {
+    int viTriLop;
+    return TimSinhVienToanTruong(dsLop, maSV, viTriLop);
+}
+
 void MoRongMangTraCuu(DS_LOP& dsLop) {
     if (dsLop.soLuongTraCuu < dsLop.sucChuaTraCuu) return;
 
@@ -284,6 +289,7 @@ void TaoMangTraCuuSinhVien(DS_LOP& dsLop) {
 
 bool NapDanhSachLopSinhVien(DS_LOP& dsLop, string& tenFileLopSinhVien, PhienBanDuLieu& phienBan,
     string tenFile, string& loi) {
+    ++phienBan.danhSachLop;
     ++phienBan.lopSinhVien;
     if (!DocDanhSachLopSinhVien(tenFile, dsLop, loi)) {
         return false;
@@ -292,9 +298,7 @@ bool NapDanhSachLopSinhVien(DS_LOP& dsLop, string& tenFileLopSinhVien, PhienBanD
     return true;
 }
 
-static bool LuuDanhSachLopSinhVien(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan,
-    string& loi) {
-    ++phienBan.lopSinhVien;
+static bool LuuDanhSachLopSinhVien(DS_LOP& dsLop, const string& tenFileLopSinhVien, string& loi) {
     return tenFileLopSinhVien.empty()
         || GhiDanhSachLopSinhVien(tenFileLopSinhVien, dsLop, loi);
 }
@@ -302,20 +306,23 @@ static bool LuuDanhSachLopSinhVien(DS_LOP& dsLop, const string& tenFileLopSinhVi
 bool ThemVaLuuLop(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan, Lop lop,
     string& loi) {
     if (!ThemLop(dsLop, lop, loi)) return false;
-    return LuuDanhSachLopSinhVien(dsLop, tenFileLopSinhVien, phienBan, loi);
+    ++phienBan.danhSachLop;
+    return LuuDanhSachLopSinhVien(dsLop, tenFileLopSinhVien, loi);
 }
 
 bool CapNhatVaLuuLop(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan,
     string maLop, string tenLopMoi, bool& daThayDoi, string& loi) {
     if (!HieuChinhLop(dsLop, maLop, tenLopMoi, daThayDoi, loi)) return false;
     if (!daThayDoi) return true;
-    return LuuDanhSachLopSinhVien(dsLop, tenFileLopSinhVien, phienBan, loi);
+    ++phienBan.danhSachLop;
+    return LuuDanhSachLopSinhVien(dsLop, tenFileLopSinhVien, loi);
 }
 
 bool XoaVaLuuLop(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan,
     string maLop, string& loi) {
     if (!XoaLop(dsLop, maLop, loi)) return false;
-    return LuuDanhSachLopSinhVien(dsLop, tenFileLopSinhVien, phienBan, loi);
+    ++phienBan.danhSachLop;
+    return LuuDanhSachLopSinhVien(dsLop, tenFileLopSinhVien, loi);
 }
 
 bool TimThongTinLop(DS_LOP& dsLop, string maLop, Lop& ketQua) {
@@ -330,20 +337,25 @@ bool TimThongTinLop(DS_LOP& dsLop, string maLop, Lop& ketQua) {
 bool ThemVaLuuSinhVien(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan,
     string maLop, Sinhvien sinhVien, string& loi) {
     if (!ThemSinhVien(dsLop, maLop, sinhVien, loi)) return false;
-    return LuuDanhSachLopSinhVien(dsLop, tenFileLopSinhVien, phienBan, loi);
+    ++phienBan.danhSachLop;
+    ++phienBan.lopSinhVien;
+    return LuuDanhSachLopSinhVien(dsLop, tenFileLopSinhVien, loi);
 }
 
 bool CapNhatVaLuuSinhVien(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan,
     string maSV, Sinhvien duLieuMoi, bool& daThayDoi, string& loi) {
     if (!HieuChinhSinhVien(dsLop, maSV, duLieuMoi, daThayDoi, loi)) return false;
     if (!daThayDoi) return true;
-    return LuuDanhSachLopSinhVien(dsLop, tenFileLopSinhVien, phienBan, loi);
+    ++phienBan.lopSinhVien;
+    return LuuDanhSachLopSinhVien(dsLop, tenFileLopSinhVien, loi);
 }
 
 bool XoaVaLuuSinhVien(DS_LOP& dsLop, DS_LTC& dsLTC, const string& tenFileLopSinhVien,
     PhienBanDuLieu& phienBan, string maSV, string& loi) {
     if (!XoaSinhVien(dsLop, dsLTC, maSV, loi)) return false;
-    return LuuDanhSachLopSinhVien(dsLop, tenFileLopSinhVien, phienBan, loi);
+    ++phienBan.danhSachLop;
+    ++phienBan.lopSinhVien;
+    return LuuDanhSachLopSinhVien(dsLop, tenFileLopSinhVien, loi);
 }
 
 bool TimThongTinSinhVien(DS_LOP& dsLop, string maSV, Sinhvien& ketQua, string& maLop) {
@@ -385,24 +397,23 @@ PTRSV* LaySinhVienTheoMa(DS_LOP& dsLop, string maLop, int& soLuong) {
     return dsLop.dsTheoMa;
 }
 
-void LocLop(const DS_LOP& dsLop, MangKetQua<ThongTinLop>& ketQua, string tuKhoa) {
+void LocLop(const DS_LOP& dsLop, MangKetQua<Lop>& ketQua, string tuKhoa) {
     GiaiPhongMangKetQua(ketQua);
     tuKhoa = ChuyenThanhChuThuong(XoaKhoangTrangDauCuoi(tuKhoa));
-    const DS_LOP& danhSach = dsLop;
-    if (danhSach.n > 0) ketQua.phanTu = new ThongTinLop[danhSach.n];
-    for (int i = 0; i < danhSach.n; ++i) {
-        const Lop& lop = danhSach.nodes[i];
+    if (dsLop.n > 0) ketQua.phanTu = new Lop[dsLop.n];
+    for (int i = 0; i < dsLop.n; ++i) {
+        const Lop& lop = dsLop.nodes[i];
         if (ChuaTuKhoa(lop.MALOP, tuKhoa) || ChuaTuKhoa(lop.TENLOP, tuKhoa)) {
-            ketQua[ketQua.soLuong++] = {lop.MALOP, lop.TENLOP, lop.soSinhVien};
+            ketQua[ketQua.soLuong++] = {lop.MALOP, lop.TENLOP, nullptr, lop.soSinhVien};
         }
     }
 }
 
-void LocSinhVien(DS_LOP& dsLop, string maLop, string tuKhoa, ThuTuDanhSach thuTu,
+void LocSinhVien(DS_LOP& dsLop, string maLop, string tuKhoa, int thuTu,
     MangKetQua<Sinhvien>& ketQua) {
     GiaiPhongMangKetQua(ketQua);
     tuKhoa = ChuyenThanhChuThuong(XoaKhoangTrangDauCuoi(tuKhoa));
-    if (thuTu == ThuTuDanhSach::MacDinh) {
+    if (thuTu == THU_TU_MAC_DINH) {
         Lop* lop = TimLop(dsLop, maLop);
         if (lop == nullptr || lop->soSinhVien == 0) return;
 
@@ -419,7 +430,7 @@ void LocSinhVien(DS_LOP& dsLop, string maLop, string tuKhoa, ThuTuDanhSach thuTu
     int soLuong;
     PTRSV* danhSach = LaySinhVienTheoMa(dsLop, maLop, soLuong);
     if (soLuong > 0) ketQua.phanTu = new Sinhvien[soLuong];
-    bool giamDan = thuTu == ThuTuDanhSach::GiamDan;
+    bool giamDan = thuTu == THU_TU_GIAM_DAN;
     for (int i = 0; i < soLuong; ++i) {
         Sinhvien& sinhVien = danhSach[giamDan ? soLuong - 1 - i : i]->sv;
         if (ChuaTuKhoa(sinhVien.MASV, tuKhoa) || ChuaTuKhoa(sinhVien.HO + " " + sinhVien.TEN, tuKhoa)) {

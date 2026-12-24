@@ -9,8 +9,8 @@ class ScorePage;
 class MainWindow : public QMainWindow {
     Q_OBJECT
 public:
-    MainWindow(DS_LOP& dsLop, DS_LTC& dsLTC, treeMH& dsMonHoc, int& soMonHoc,
-    ThuTuMonHoc& thuTuMonHoc, PhienBanDuLieu& phienBan, BanNhapDiem& banNhap,
+    MainWindow(DS_LOP& dsLop, DS_LTC& dsLTC, DS_MON_HOC& dsMonHoc,
+    PhienBanDuLieu& phienBan,
     string& tenFileLopSinhVien, string& tenFileMonHoc, string& tenFileLopTinChi,
     const string& error);
 protected:

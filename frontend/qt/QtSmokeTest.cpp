@@ -44,6 +44,12 @@ Widget* find(Page* page, Predicate matches) {
         if (item->isVisible() && matches(item)) return item;
     throw std::runtime_error("Visible control missing");
 }
+void expectVisibleText(Page* page, const QString& expected) {
+    for (QLabel* label : page->findChildren<QLabel*>()) {
+        if (label->isVisible() && label->text() == expected) return;
+    }
+    throw std::runtime_error(("Missing visible message: " + expected).toStdString());
+}
 QPushButton* findButton(Page* page, const QString& caption) {
     return find<QPushButton>(page, [&](auto* item) { return caption == item->text(); });
 }
@@ -60,6 +66,138 @@ void dialogChoice(bool accept) {
         if (auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget()))
             dialog->done(accept ? QDialog::Accepted : QDialog::Rejected);
     });
+}
+int rowWithCode(Page* page, int column, const QString& code) {
+    auto* grid = table(page);
+    for (int row = 0; row < grid->rowCount(); ++row) {
+        auto* cell = grid->item(row, column);
+        if (cell && cell->text() == code) return row;
+    }
+    return -1;
+}
+
+void rowAction(Page* page, int column, const QString& code, const QString& action) {
+    int row = rowWithCode(page, column, code);
+    check(row >= 0, "Record missing before row action");
+    auto* grid = table(page);
+    auto* actions = grid->cellWidget(row, grid->columnCount() - 1);
+    find<QPushButton>(page, [&](auto* item) {
+        return actions && actions->isAncestorOf(item) && item->toolTip() == action;
+    })->click();
+}
+
+void checkDashboardShortcuts(MainWindow& window) {
+    window.resize(1050, 680);
+    auto* student = navigate(window, "student");
+    emit table(student)->cellDoubleClicked(0, 1);
+    findButton(student, "Quay lại danh sách lớp");
+    const struct {
+        const char* title;
+        const char* destination;
+        const char* formTitle;
+    } shortcuts[] = {
+        {"Mở lớp tín chỉ", "credit_class", "Mở lớp tín chỉ"},
+        {"Đăng ký học", "registration", nullptr},
+        {"Thêm lớp hành chính", "student", "Thêm lớp"},
+        {"Nhập điểm", "score", nullptr},
+        {"Báo cáo điểm", "report", nullptr}
+    };
+    for (const auto& shortcut : shortcuts) {
+        Page* dashboard = navigate(window, "dashboard");
+        auto* viewport = dashboard->findChild<QScrollArea*>("dashboardScroll")->viewport();
+        auto* action = find<QPushButton>(dashboard, [&](auto* button) {
+            return button->objectName() == "quickActionButton" && button->text() == shortcut.title;
+        });
+        check(viewport->rect().contains(QRect(action->mapTo(viewport, QPoint()), action->size())),
+              "Dashboard shortcut clipped at 1050 x 680");
+        action->click();
+        QApplication::processEvents();
+        Page* destination = current(window);
+        find<QPushButton>(destination, [&](auto* button) {
+            return button->property("pageId").toString() == shortcut.destination && button->isChecked();
+        });
+        if (shortcut.formTitle) {
+            find<QWidget>(destination, [&](auto* form) {
+                return form->objectName() == "subjectDialog" && form->windowTitle() == shortcut.formTitle;
+            });
+        }
+        if (destination == student) findButton(student, "Thêm lớp");
+    }
+    window.resize(1536, 900);
+}
+
+void checkCatalogCrud(MainWindow& window, const QString& year) {
+    Page* page = navigate(window, "student");
+    findButton(page, "Thêm lớp")->click();
+    fieldAt(page, "Ví dụ: D21CQCN01")->setText("LOPTEST");
+    fieldAt(page, "Nhập tên lớp")->setText("Lớp kiểm thử");
+    findButton(page, "Lưu")->click();
+    expectVisibleText(page, "Đã thêm lớp.");
+    rowAction(page, 1, "LOPTEST", "Cập nhật lớp");
+    fieldAt(page, "Nhập tên lớp")->setText("Lớp mới");
+    findButton(page, "Lưu")->click();
+    expectVisibleText(page, "Đã cập nhật lớp.");
+    int row = rowWithCode(page, 1, "LOPTEST");
+    check(row >= 0 && table(page)->item(row, 2)->text() == "Lớp mới", "Class rename did not reach table");
+    emit table(page)->cellDoubleClicked(row, 1);
+    findButton(page, "Thêm sinh viên")->click();
+    fieldAt(page, "Ví dụ: N21DCCN001")->setText("SVTEST");
+    fieldAt(page, "Họ và tên đệm")->setText("Trần");
+    fieldAt(page, "Tên")->setText("An");
+    fieldAt(page, "Số điện thoại từ 9 đến 11 chữ số")->setText("0901234567");
+    findButton(page, "Lưu")->click();
+    expectVisibleText(page, "Đã thêm sinh viên.");
+    dialogChoice(true);
+    rowAction(page, 1, "SVTEST", "Xóa sinh viên");
+    expectVisibleText(page, "Đã xóa sinh viên.");
+    check(rowWithCode(page, 1, "SVTEST") < 0, "Deleted student still in table");
+    findButton(page, "Quay lại danh sách lớp")->click();
+    dialogChoice(false);
+    rowAction(page, 1, "LOPTEST", "Xóa lớp");
+    check(rowWithCode(page, 1, "LOPTEST") >= 0, "Cancelled deletion removed a class");
+    dialogChoice(true);
+    rowAction(page, 1, "LOPTEST", "Xóa lớp");
+    expectVisibleText(page, "Đã xóa lớp.");
+    check(rowWithCode(page, 1, "LOPTEST") < 0, "Deleted class still in table");
+
+    page = navigate(window, "credit_class");
+    findButton(page, "Mở lớp tín chỉ")->click();
+    auto* course = find<QComboBox>(page, [](auto* box) { return box->placeholderText() == "Chọn mã môn học"; });
+    course->setCurrentIndex(course->findData("ZT101"));
+    auto* yearEdit = fieldAt(page, "Ví dụ: 2026-2027");
+    yearEdit->setText("2026-2028");
+    findButton(page, "Lưu")->click();
+    check(yearEdit->property("invalid").toBool(), "Invalid academic year was not flagged");
+    expectVisibleText(page, "Niên khóa phải có dạng YYYY-YYYY và gồm hai năm liên tiếp.");
+    check(yearEdit->text() == "2026-2028", "Invalid year was erased");
+    yearEdit->setText("2026-202");
+    check(yearEdit->property("invalid").toBool(), "Incomplete correction cleared the year error");
+    yearEdit->setText(year);
+    check(!yearEdit->property("invalid").toBool(), "Corrected year still marked invalid");
+    auto* minimum = find<QSpinBox>(page, [](auto* box) { return box->value() == 20; });
+    auto* maximum = find<QSpinBox>(page, [](auto* box) { return box->value() == 50; });
+    minimum->setValue(60);
+    findButton(page, "Lưu")->click();
+    expectVisibleText(page, "Sĩ số tối thiểu không được lớn hơn sĩ số tối đa.");
+    check(minimum->value() == 60 && maximum->value() == 50, "Capacity error erased the inputs");
+    maximum->setValue(65);
+    check(!minimum->property("invalid").toBool(), "Raising the maximum did not clear the capacity error");
+    minimum->setValue(20);
+    maximum->setValue(50);
+    findButton(page, "Lưu")->click();
+    expectVisibleText(page, "Đã mở lớp tín chỉ.");
+    row = rowWithCode(page, 1, "ZT101");
+    check(row >= 0, "New credit class missing");
+    const QString id = table(page)->item(row, 0)->text();
+    rowAction(page, 0, id, "Cập nhật lớp tín chỉ");
+    find<QSpinBox>(page, [](auto* box) { return box->value() == 50; })->setValue(51);
+    findButton(page, "Lưu")->click();
+    expectVisibleText(page, "Đã cập nhật lớp tín chỉ.");
+    check(table(page)->item(row, 7)->text() == "51", "Credit class maximum was not updated");
+    dialogChoice(true);
+    rowAction(page, 0, id, "Xóa lớp tín chỉ");
+    expectVisibleText(page, "Đã xóa lớp tín chỉ.");
+    check(rowWithCode(page, 0, id) < 0, "Deleted credit class still in table");
 }
 }
 
@@ -126,9 +264,15 @@ int main(int argc, char** argv) {
                           data->phienBanDuLieu,
                           data->tenFileLopSinhVien, data->tenFileMonHoc, data->tenFileLopTinChi, {});
         window.show();
+        checkDashboardShortcuts(window);
+        checkCatalogCrud(window, QString::fromUtf8(year));
         auto* view = navigate(window, "credit_class");
         check(table(view)->item(0, 2) && table(view)->item(0, 2)->text() == "Lập trình",
               "Credit class table did not display the subject name");
+        const int nextTerm = rowWithCode(view, 0, "3");
+        check(nextTerm >= 0 && table(view)->item(nextTerm, 3)->text() == QString::fromUtf8(year)
+              && table(view)->item(nextTerm, 4)->text() == "2" && table(view)->item(nextTerm, 5)->text() == "1",
+              "Year, semester or group missing for a second section of the same subject");
         QPersistentModelIndex creditBeforeSubjectChange(table(view)->model()->index(0, 0));
         view = navigate(window, "subject");
         check(table(view)->rowCount() == 12, "First subject page did not load");
@@ -147,9 +291,17 @@ int main(int argc, char** argv) {
         findButton(view, "Tìm kiếm")->click();
         check(table(view)->rowCount() == 1, "Subject search failed");
         findButton(view, "Thêm môn học")->click();
+        findButton(view, "Lưu")->click();
+        expectVisibleText(view, "Vui lòng nhập mã môn học.");
+        expectVisibleText(view, "Vui lòng nhập tên môn học.");
+        fieldAt(view, "Ví dụ: INT101")->setText("INT101");
+        fieldAt(view, "Nhập tên môn học")->setText("Môn trùng");
+        findButton(view, "Lưu")->click();
+        expectVisibleText(view, "Mã môn học đã tồn tại.");
         fieldAt(view, "Ví dụ: INT101")->setText("INT103");
         fieldAt(view, "Nhập tên môn học")->setText("Mạng máy tính");
         findButton(view, "Lưu")->click();
+        expectVisibleText(view, "Đã thêm môn học.");
         QFile subjects(root.filePath("monhoc.txt"));
         check(subjects.open(QIODevice::ReadOnly) && subjects.readAll().contains("INT103|"), "New subject was not saved");
         subjects.close();
@@ -177,6 +329,7 @@ int main(int argc, char** argv) {
         fieldAt(view, "Nhập tên môn học")->setText("Xác suất");
         findButton(view, "Lưu")->click();
         check(table(view)->item(0, 1)->text() == "INT102", "Renaming a subject did not reorder the list");
+        expectVisibleText(view, "Đã cập nhật môn học.");
         subjectOrder->setCurrentIndex(2);
         check(table(view)->item(0, 1)->text() == "INT104", "Reversing the subject order failed after rename");
 
@@ -186,10 +339,14 @@ int main(int argc, char** argv) {
             return deleteCell->isAncestorOf(item) && item->toolTip() == "Xóa môn học";
         })->click();
         check(table(view)->item(0, 1)->text() != "INT104", "Deleting a subject left the sorted list stale");
+        expectVisibleText(view, "Đã xóa môn học.");
         QPersistentModelIndex subjectBeforeOtherChanges(table(view)->model()->index(0, 1));
 
         view = navigate(window, "student");
         auto* classTable = table(view);
+        dialogChoice(true);
+        find<QPushButton>(view, [](auto* item) { return item->toolTip() == "Xóa lớp"; })->click();
+        expectVisibleText(view, "Không thể xóa lớp đang có sinh viên.");
         QPersistentModelIndex classBeforePhoneEdit(classTable->model()->index(0, 1));
         emit classTable->cellDoubleClicked(0, 1);
         check(table(view)->rowCount() == 15, "First student detail page did not load");
@@ -208,6 +365,17 @@ int main(int argc, char** argv) {
         fieldAt(view, "Số điện thoại từ 9 đến 11 chữ số")->setText("0901234567");
         findButton(view, "Lưu")->click();
         check(table(view)->item(0, 5)->text() == "0901234567", "Student phone change did not refresh the detail table");
+        find<QLabel>(view, [](auto* item) {
+            return item->objectName() == "dialogStatus" && item->text() == "Đã cập nhật sinh viên.";
+        });
+        QEventLoop closeDelay;
+        QPointer<QWidget> editedForm = find<QWidget>(view, [](auto* item) {
+            return item->objectName() == "subjectDialog";
+        });
+        QObject::connect(editedForm, &QObject::destroyed, &closeDelay, &QEventLoop::quit);
+        QTimer::singleShot(2500, &closeDelay, &QEventLoop::quit);
+        closeDelay.exec();
+        check(editedForm.isNull(), "Updated student form did not close");
         check(classBeforePhoneEdit.isValid() && classTable->item(0, 3)->text() == "16",
               "Student phone change rebuilt the class list");
 
@@ -223,6 +391,12 @@ int main(int argc, char** argv) {
         check(classTable->item(0, 3)->text() == "16", "Removing a student did not refresh the class size");
 
         view = navigate(window, "credit_class");
+        QWidget* firstCreditActions = table(view)->cellWidget(0, table(view)->columnCount() - 1);
+        dialogChoice(true);
+        find<QPushButton>(view, [firstCreditActions](auto* item) {
+            return firstCreditActions->isAncestorOf(item) && item->toolTip() == "Xóa lớp tín chỉ";
+        })->click();
+        expectVisibleText(view, "Không thể xóa lớp tín chỉ đã có dữ liệu đăng ký.");
         emit table(view)->cellDoubleClicked(0, 0);
         check(table(view)->rowCount() == 2, "Credit class detail did not load");
         check(table(view)->item(0, 1)->text() == "Nguyễn Văn An" && table(view)->item(0, 2)->text() == "Đang đăng ký",
@@ -300,6 +474,15 @@ int main(int argc, char** argv) {
               && registered->item(0, 1)->text() == "Lập trình", "Registered table did not display the new registration");
 
         view = navigate(window, "score");
+        window.resize(1050, 680);
+        QApplication::processEvents();
+        auto* saveButton = findButton(view, "Lưu điểm");
+        auto* scroll = view->findChild<QScrollArea*>("subjectScroll");
+        const QPoint initial = saveButton->mapTo(&window, QPoint());
+        check(window.rect().contains(QRect(initial, saveButton->size())), "Save button outside compact window");
+        scroll->verticalScrollBar()->setValue(scroll->verticalScrollBar()->maximum());
+        check(saveButton->mapTo(&window, QPoint()) == initial, "Save button moves with score content");
+        scroll->verticalScrollBar()->setValue(0);
         auto* scoreSemester = find<QComboBox>(view, [](auto* item) {
             return item->findText("Học kỳ 1") >= 0;
         });

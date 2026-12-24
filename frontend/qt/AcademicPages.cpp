@@ -90,15 +90,19 @@ DashboardPage::DashboardPage(const PhienBanDuLieu& versions, DS_LOP& dsLop, DS_L
     connect(all, &QPushButton::clicked, this, [this] { emit navigationRequested("credit_class"); });
     title->addWidget(all);
     left->addLayout(title);
-    attention_ = new Table({"Mã lớp tín chỉ", "Mã môn học", "Nhóm", "Đã đăng ký", "Tối thiểu", "Trạng thái"},
+    attention_ = new Table({"Mã LTC", "Mã MH", "Nhóm", "Đã đăng ký", "Tối thiểu", "Trạng thái"},
                            "Chưa có dữ liệu", "emptyTableLabel");
+    attention_->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
+    attention_->fixedColumn(5, 84);
+    attention_->horizontalHeaderItem(0)->setToolTip("Mã lớp tín chỉ");
+    attention_->horizontalHeaderItem(1)->setToolTip("Mã môn học");
     attention_->setFocusPolicy(Qt::NoFocus);
     left->addWidget(attention_, 1);
     lower->addWidget(attention, 7);
 
     QFrame* quick = card("dashboardCard");
     quick->setMinimumWidth(280);
-    QVBoxLayout* right = cardBody(quick, 15, 14, 15);
+    QVBoxLayout* right = cardBody(quick, 15, 14, 10);
     QHBoxLayout* heading = new QHBoxLayout;
     heading->addWidget(iconLabel("fast.svg", "#d5cc27", 31));
     heading->addWidget(label("Thao tác nhanh", "sectionTitle"));
@@ -106,7 +110,10 @@ DashboardPage::DashboardPage(const PhienBanDuLieu& versions, DS_LOP& dsLop, DS_L
     right->addLayout(heading);
     const char* actions[][5] = {
         {"open_credit_class", "plus.svg", "Mở lớp tín chỉ", "green", "#059669"},
-        {"registration", "file_text.svg", "Đăng ký học", "blue", "#087cf0"}
+        {"registration", "file_text.svg", "Đăng ký học", "blue", "#087cf0"},
+        {"add_class", "class.svg", "Thêm lớp hành chính", "green", "#059669"},
+        {"score", "score.svg", "Nhập điểm", "blue", "#087cf0"},
+        {"report", "file_text.svg", "Báo cáo điểm", "blue", "#087cf0"}
     };
     const int count = sizeof(actions) / sizeof(actions[0]);
     for (int i = 0; i < count; ++i) {
@@ -135,7 +142,7 @@ void DashboardPage::refresh() {
     for (int i = 0; i < rows.size(); ++i) {
         const Loptinchi& item = *rows[i];
         int row = attention_->addRow({n(item.MALOPTC), q(item.MAMH), n(item.NHOM), n(item.soDangKyHieuLuc), n(item.SOSVMIN)});
-        attention_->setCellWidget(row, 5, badge("Đã hủy", "red"));
+        attention_->setCellWidget(row, 5, badge("Đã hủy", "red", 62));
     }
     GiaiPhongMangKetQua(rows);
     attention_->finishRows();
@@ -343,7 +350,9 @@ ScorePage::ScorePage(PhienBanDuLieu& versions, DS_LOP& dsLop, DS_LTC& dsLTC, tre
     table_ = scoreTable("Không có dữ liệu");
     layout->addWidget(table_, 1);
     layout->addWidget(info("Điểm hợp lệ từ 0 đến 10. Danh sách chỉ gồm các sinh viên có đăng ký còn hiệu lực."));
+    body->addWidget(view, 1);
     QHBoxLayout* footer = new QHBoxLayout;
+    footer->setContentsMargins(26, 6, 26, 12);
     count_ = label("Hiển thị 0 sinh viên", "rangeLabel");
     footer->addWidget(count_);
     footer->addStretch();
@@ -351,8 +360,7 @@ ScorePage::ScorePage(PhienBanDuLieu& versions, DS_LOP& dsLop, DS_LTC& dsLTC, tre
     save_->setEnabled(false);
     connect(save_, &QPushButton::clicked, this, &ScorePage::save);
     footer->addWidget(save_);
-    layout->addLayout(footer);
-    body->addWidget(view, 1);
+    mainColumn->addLayout(footer);
     refresh();
 }
 

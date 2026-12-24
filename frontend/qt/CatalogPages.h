@@ -14,7 +14,7 @@ public:
     void openAdd();
 private:
     enum Entity { Course, Section, Class, Person };
-    static constexpr int maxRecordColumns = 5;
+    static constexpr int maxRecordColumns = 8;
     struct Record {
         QString id;
         QString cells[maxRecordColumns];

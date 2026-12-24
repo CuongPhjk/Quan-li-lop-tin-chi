@@ -50,7 +50,6 @@ public:
     void finishRows();
     void fixedColumn(int column, int width);
     void fitPageRows(int capacity, int preferredHeight);
-    QLabel* emptyLabel() const { return empty_; }
 protected:
     void resizeEvent(QResizeEvent* event) override;
 private:
@@ -63,13 +62,12 @@ enum class NoticeKind { Success, Error, Warning, Info };
 class NotificationBanner : public QFrame {
     Q_OBJECT
 public:
-    explicit NotificationBanner(bool dismissible = true, int duration = 3000);
-    void message(const QString& text, NoticeKind kind = NoticeKind::Error, int duration = -1);
+    NotificationBanner();
+    void message(const QString& text, NoticeKind kind = NoticeKind::Error, int duration = 3000);
 private:
     QLabel* icon_;
     QLabel* message_;
     QTimer timer_;
-    int duration_;
 };
 
 int confirm(QWidget* parent, const QString& title, const QString& message,
@@ -112,6 +110,7 @@ protected:
     bool needsRefresh(unsigned dependencies) const;
     void markRefreshed();
     QVBoxLayout* body;
+    QVBoxLayout* mainColumn;
     EditorPanel* editor = nullptr;
 private:
     const PhienBanDuLieu& versions_;
@@ -137,6 +136,3 @@ private:
     QTimer timer_;
     double progress_ = 0;
 };
-
-void toast(QWidget* parent, const QString& text, NoticeKind kind);
-

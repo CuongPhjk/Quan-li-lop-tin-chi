@@ -21,6 +21,7 @@ private:
     QStackedWidget* pages_;
     QHash<QString, Page*> navigation_;
     CatalogPage* creditPage_;
+    CatalogPage* studentPage_;
     ScorePage* scorePage_;
 };
 

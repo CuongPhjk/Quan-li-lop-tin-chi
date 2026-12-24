@@ -22,8 +22,9 @@ MainWindow::MainWindow(DS_LOP& dsLop, DS_LTC& dsLTC, DS_MON_HOC& dsMonHoc,
     creditPage_ = new CatalogPage(phienBan, CatalogPage::CreditClass, dsLop, dsLTC, dsMonHoc,
         tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi);
     add("credit_class", creditPage_);
-    add("student", new CatalogPage(phienBan, CatalogPage::Student, dsLop, dsLTC, dsMonHoc,
-        tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi));
+    studentPage_ = new CatalogPage(phienBan, CatalogPage::Student, dsLop, dsLTC, dsMonHoc,
+        tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi);
+    add("student", studentPage_);
     add("registration", new RegistrationPage(phienBan, dsLop, dsLTC, dsMonHoc.root, tenFileLopTinChi));
     scorePage_ = new ScorePage(phienBan, dsLop, dsLTC, dsMonHoc.root, tenFileLopTinChi);
     add("score", scorePage_);
@@ -42,12 +43,22 @@ void MainWindow::showPage(const QString& id) {
         scorePage_->select("score");
         return;
     }
-    const QString key = id == "open_credit_class" ? "credit_class" : id;
+    QString key = id;
+    CatalogPage* formPage = nullptr;
+    if (id == "open_credit_class") {
+        key = "credit_class";
+        formPage = creditPage_;
+    } else if (id == "add_class") {
+        key = "student";
+        formPage = studentPage_;
+    }
     Page* page = navigation_.value(key);
     if (!page) return;
     if (pages_->currentWidget() != page || (key != "score" && key != "report")) page->refresh();
     pages_->setCurrentWidget(page);
     page->select(key);
-    if (id == "open_credit_class") QTimer::singleShot(0, creditPage_, [this] { creditPage_->openAdd(); });
+    if (formPage) QTimer::singleShot(0, formPage, [this, formPage] {
+        if (pages_->currentWidget() == formPage) formPage->openAdd();
+    });
 }
 

@@ -239,8 +239,8 @@ void CatalogPage::buildList(QWidget* view) {
         heading->addWidget(add);
         connect(cancel, &QPushButton::clicked, this, &CatalogPage::cancelUnderfilled);
         connect(add, &QPushButton::clicked, this, &CatalogPage::openAdd);
-        table_ = new Table({"Mã lớp tín chỉ", "Mã môn học", "Tên môn học", "Tối thiểu", "Tối đa", "Trạng thái", "Thao tác"}, "Chưa có dữ liệu");
-        for (QPoint pair : {QPoint(0,104), QPoint(1,94), QPoint(3,66), QPoint(4,60), QPoint(5,118), QPoint(6,90)})
+        table_ = new Table({"Mã LTC", "Mã MH", "Tên môn học", "Niên khóa", "Học kỳ", "Nhóm", "Tối thiểu", "Tối đa", "Trạng thái", "Thao tác"}, "Chưa có dữ liệu");
+        for (QPoint pair : {QPoint(0,58), QPoint(1,68), QPoint(3,91), QPoint(4,56), QPoint(5,52), QPoint(6,67), QPoint(7,55), QPoint(8,96), QPoint(9,76)})
             table_->fixedColumn(pair.x(), pair.y());
     } else {
         table_ = new Table({"STT", "Mã lớp", "Tên lớp", "Số sinh viên", "Thao tác"}, "Chưa có dữ liệu");
@@ -257,7 +257,7 @@ void CatalogPage::buildList(QWidget* view) {
     listing->addWidget(table_, 1);
     connect(table_, &QTableWidget::cellDoubleClicked, this, [this](int row, int col) {
         if (kind_ == Student && table_->item(row, 1)) openDetail(table_->item(row, 1)->text());
-        if (kind_ == CreditClass && col != 6 && table_->item(row, 0)) openDetail(table_->item(row, 0)->text());
+        if (kind_ == CreditClass && col != table_->columnCount() - 1 && table_->item(row, 0)) openDetail(table_->item(row, 0)->text());
     });
     if (kind_ == Subject) listing->addWidget(info("<b>Lưu ý:</b> Không thể xóa môn học đã được sử dụng trong một lớp tín chỉ. Vui lòng kiểm tra trước khi thực hiện."));
     else if (kind_ == CreditClass) listing->addWidget(info("<b>Lưu ý:</b> Không thể xóa lớp tín chỉ đã có sinh viên đăng ký."));
@@ -439,7 +439,7 @@ CatalogPage::Record CatalogPage::formatRecord(Entity entity, int index) const {
         const Loptinchi& item = creditRows_[index];
         const QString id = n(item.MALOPTC);
         const QString tenMon = q(LayTenMonHoc(dsMonHoc_.root, item.MAMH));
-        return {id, {id, q(item.MAMH), tenMon, n(item.SOSVMIN), n(item.SOSVMAX)}, 5, item.HUYLOP};
+        return {id, {id, q(item.MAMH), tenMon, q(item.NIENKHOA), n(item.HOCKY), n(item.NHOM), n(item.SOSVMIN), n(item.SOSVMAX)}, 8, item.HUYLOP};
     }
     case Person: {
         const Sinhvien& item = studentRows_[index];
@@ -497,8 +497,11 @@ void CatalogPage::render(bool detail) {
         if (entity != Section) values[columnCount++] = n(i + 1);
         for (int col = 0; col < item.columnCount; ++col) values[columnCount++] = item.cells[col];
         const int row = table->addRow(values, columnCount, {2});
-        if (entity == Section) table->setCellWidget(row, 5, badge(item.cancelled ? "Đã hủy" : "Đang mở",
-                                                                 item.cancelled ? "red" : "green", 90, true));
+        if (entity == Section) {
+            table->item(row, 2)->setToolTip(item.cells[2]);
+            table->setCellWidget(row, item.columnCount, badge(item.cancelled ? "Đã hủy" : "Đang mở",
+                                                              item.cancelled ? "red" : "green", 76, true));
+        }
         table->setCellWidget(row, table->columnCount() - 1, rowActions(this,
             "Cập nhật " + itemName, "Xóa " + itemName, kind_ == Student ? 7 : kind_ == Subject ? 8 : 5,
             kind_ == Student ? 8 : kind_ == Subject ? 9 : 7,
@@ -541,6 +544,10 @@ void CatalogPage::openDetail(const QString& code) {
 }
 
 void CatalogPage::openAdd() {
+    if (stack_ && stack_->currentIndex() != 0) {
+        stack_->setCurrentIndex(0);
+        detailCode_.clear();
+    }
     openForm(kind_ == Subject ? Course : kind_ == CreditClass ? Section : Class);
 }
 
@@ -559,8 +566,7 @@ void CatalogPage::deleteRecord(Entity entity, const QString& id) {
     }
     NotificationBanner* notice = entity == Person ? detailNotice_ : notice_;
     if (!ok) { notice->message(q(error)); return; }
-    if (entity == Person) { notice->hide(); toast(this, "Đã xóa " + name + ".", NoticeKind::Success); }
-    else notice->message("Đã xóa " + name + ".", NoticeKind::Success);
+    notice->message("Đã xóa " + name + ".", NoticeKind::Success);
     refresh();
 }
 
@@ -655,6 +661,11 @@ public:
         buttons_->button(QDialogButtonBox::Save)->setText("Lưu");
         buttons_->button(QDialogButtonBox::Save)->setObjectName("saveButton");
         footerLayout->addWidget(buttons_);
+        status_ = label({}, "dialogStatus");
+        status_->setAlignment(Qt::AlignCenter);
+        status_->setWordWrap(true);
+        status_->hide();
+        footerLayout->insertWidget(0, status_);
         root->addWidget(footer);
         connect(close, &QPushButton::clicked, this, [&editor] { editor.closePanel(); });
         connect(buttons_, &QDialogButtonBox::rejected, this, [&editor] { editor.closePanel(); });
@@ -681,24 +692,29 @@ public:
         layout->addWidget(error);
         errors_.insert(widget, error);
         fields_->addRow(caption, box);
-        auto clear = [error, widget] { error->hide(); setInvalid(widget, false); };
-        if (QLineEdit* item = qobject_cast<QLineEdit*>(widget)) connect(item, &QLineEdit::textEdited, this, clear);
-        if (QComboBox* item = qobject_cast<QComboBox*>(widget)) connect(item, &QComboBox::currentIndexChanged, this, clear);
+        auto changed = [this, widget] {
+            if (widget->property("invalid").toBool()) validate(widget);
+        };
+        if (auto* input = qobject_cast<QLineEdit*>(widget)) connect(input, &QLineEdit::textChanged, this, changed);
+        if (auto* combo = qobject_cast<QComboBox*>(widget)) connect(combo, &QComboBox::currentIndexChanged, this, changed);
+        if (auto* spin = qobject_cast<QSpinBox*>(widget)) connect(spin, &QSpinBox::valueChanged, this, changed);
+    }
+    void rule(QWidget* field, std::function<QString()> check) {
+        rules_.insert(field, std::move(check));
+    }
+    bool validate(QWidget* field) {
+        const auto rule = rules_.constFind(field);
+        const QString text = rule == rules_.constEnd() ? QString() : rule.value()();
+        if (!text.isEmpty()) return error(field, text);
+        setInvalid(field, false);
+        errors_.value(field)->hide();
+        return true;
     }
     bool error(QWidget* field, const QString& text) {
-        if (QLineEdit* input = qobject_cast<QLineEdit*>(field)) input->clear();
-        if (QComboBox* input = qobject_cast<QComboBox*>(field)) input->setCurrentIndex(-1);
-        if (QSpinBox* input = qobject_cast<QSpinBox*>(field)) input->clear();
         setInvalid(field, true);
-        if (QLabel* message = errors_.value(field)) {
-            message->setText(text);
-            message->show();
-            const int version = field->property("errorVersion").toInt() + 1;
-            field->setProperty("errorVersion", version);
-            QTimer::singleShot(1500, message, [message, field, version] {
-                if (field->property("errorVersion").toInt() == version) { message->hide(); setInvalid(field, false); }
-            });
-        }
+        QLabel* message = errors_.value(field);
+        message->setText(text);
+        message->show();
         return false;
     }
     void finish(const QString& hint, const char* style, std::function<void()> save) {
@@ -707,13 +723,12 @@ public:
             text->setWordWrap(true);
             body_->addWidget(text);
         }
-        status_ = label({}, "dialogStatus");
-        status_->setAlignment(Qt::AlignCenter);
-        status_->setWordWrap(true);
-        status_->hide();
-        body_->addWidget(status_);
+
         body_->addStretch();
-        connect(buttons_, &QDialogButtonBox::accepted, this, std::move(save));
+        connect(buttons_, &QDialogButtonBox::accepted, this, [this, save = std::move(save)] {
+            status_->hide();
+            save();
+        });
         connect(&timer_, &QTimer::timeout, status_, &QWidget::hide);
     }
     void status(const QString& text, bool success, int duration) {
@@ -730,6 +745,7 @@ private:
     QDialogButtonBox* buttons_;
     QLabel* status_ = nullptr;
     QHash<QWidget*, QLabel*> errors_;
+    QHash<QWidget*, std::function<QString()>> rules_;
     QTimer timer_;
 };
 
@@ -776,7 +792,7 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
     const char* css = entity == Course ? PageStyles::subject_form :
         entity == Section ? PageStyles::credit_form : PageStyles::student_form;
     Form* form = new Form(title, css, *editor);
-    auto complete = [this, form, editing, success, entity](bool ok, bool daThayDoi,
+    auto complete = [this, form, editing, success](bool ok, bool daThayDoi,
                                                           const std::string& error, QWidget* duplicateField) {
         if (!ok) {
             if (!editing && duplicateField && duplicateMessage(q(error))) {
@@ -791,13 +807,10 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
         }
         refresh();
         if (editing) {
-            if (entity == Person) { toast(this, success, NoticeKind::Success); editor->closePanel(); }
-            else {
-                form->status(success, true, 750);
-                QTimer::singleShot(850, form, [this, form] {
-                    if (form->isVisible()) editor->closePanel();
-                });
-            }
+            form->status(success, true, 3000);
+            QTimer::singleShot(850, form, [this, form] {
+                if (form->isVisible()) editor->closePanel();
+            });
         }
         return true;
     };
@@ -829,16 +842,21 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
             "Mã lớp chỉ được chứa chữ cái, chữ số và ký tự -.";
         const QString hint = codeRule + "\nTên " + item +
             " chỉ được chứa chữ cái, chữ số, khoảng trắng và các ký tự + - . / ( ) & #.";
+        form->rule(code, [=]() -> QString {
+            if (code->text().trimmed().isEmpty()) return "Vui lòng nhập mã " + item + ".";
+            if (!QRegularExpression(entity == Course ? "^[A-Za-z0-9]+$" : "^[A-Za-z0-9-]+$")
+                .match(code->text()).hasMatch()) return codeRule;
+            return {};
+        });
+        form->rule(name, [=]() -> QString {
+            if (name->text().trimmed().isEmpty()) return "Vui lòng nhập tên " + item + ".";
+            const QString problem = allowedText(name->text());
+            return problem.isEmpty() ? QString() : "Tên " + item + " " + problem + ".";
+        });
         form->finish(editing ? QString() : hint, entity == Course ? "subjectInputHint" : "classInputHint",
             [=] {
-                bool valid = true;
-                if (code->text().trimmed().isEmpty()) valid = form->error(code, "Vui lòng nhập mã " + item + ".");
-                else if (!QRegularExpression(entity == Course ? "^[A-Za-z0-9]+$" : "^[A-Za-z0-9-]+$")
-                    .match(code->text()).hasMatch()) valid = form->error(code, codeRule);
-                const QString errorText = allowedText(name->text());
-                if (name->text().trimmed().isEmpty()) valid = form->error(name, "Vui lòng nhập tên " + item + ".");
-                else if (!errorText.isEmpty()) valid = form->error(name, "Tên " + item + " " + errorText + ".");
-                if (!valid) return;
+                const bool validCode = form->validate(code);
+                if (!form->validate(name) || !validCode) return;
                 std::string error;
                 bool daThayDoi = true;
                 bool ok;
@@ -855,7 +873,7 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
                     code->clear(); name->clear();
                     if (theory) { theory->setValue(3); practice->setValue(0); }
                     code->setFocus();
-                    form->status(success, true, 750);
+                    form->status(success, true, 3000);
                 }
             });
     } else if (entity == Person) {
@@ -879,31 +897,34 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
         form->addField("Tên", given);
         form->addField("Giới tính", gender, false);
         form->addField("Số điện thoại", phone);
+        form->rule(code, [=]() -> QString {
+            if (code->text().trimmed().isEmpty()) return "Vui lòng nhập mã sinh viên.";
+            if (!MaSinhVienHopLe(code->text().toStdString())) return "Mã sinh viên chỉ được chứa chữ cái, chữ số.";
+            return {};
+        });
+        for (QLineEdit* name : {surname, given}) {
+            form->rule(name, [=]() -> QString {
+                const bool first = name == given;
+                const QString part = first ? "Tên" : "Họ";
+                if (name->text().trimmed().isEmpty()) return "Vui lòng nhập " + part.toLower() + " sinh viên.";
+                for (QChar ch : name->text()) if (!ch.isLetter() && (first || ch != ' '))
+                    return part + " chỉ được chứa chữ cái" + (first ? QString(".") : QString(" và khoảng trắng giữa các từ."));
+                return {};
+            });
+        }
+        form->rule(phone, [=]() -> QString {
+            if (phone->text().trimmed().isEmpty()) return "Vui lòng nhập số điện thoại.";
+            if (!SoDienThoaiHopLe(phone->text().toStdString()))
+                return "Số điện thoại không được chứa chữ; chỉ được chứa chữ số, bắt đầu bằng 0 và dài từ 9 đến 11 số.";
+            return {};
+        });
         form->finish(editing ? QString() : QString(
             "Mã sinh viên chỉ được chứa chữ cái, chữ số.\nHọ và tên chỉ được chứa chữ cái.\n"
             "Số điện thoại chỉ được chứa chữ số, bắt đầu bằng 0 và dài từ 9 đến 11 số."),
             "studentInputHint", [=] {
                 if (!editing && code->text().trimmed().isEmpty()) { editor->closePanel(); return; }
                 bool valid = true;
-                if (code->text().trimmed().isEmpty()) valid = form->error(code, "Vui lòng nhập mã sinh viên.");
-                else if (!MaSinhVienHopLe(code->text().toStdString()))
-                    valid = form->error(code, "Mã sinh viên chỉ được chứa chữ cái, chữ số.");
-                for (QLineEdit* name : {surname, given}) {
-                    const bool first = name == given;
-                    const QString part = first ? "Tên" : "Họ";
-                    if (name->text().trimmed().isEmpty()) {
-                        valid = form->error(name, "Vui lòng nhập " + part.toLower() + " sinh viên.");
-                        continue;
-                    }
-                    for (QChar ch : name->text()) if (!ch.isLetter() && (first || ch != ' ')) {
-                        valid = form->error(name, part + " chỉ được chứa chữ cái" +
-                            (first ? QString(".") : QString(" và khoảng trắng giữa các từ.")));
-                        break;
-                    }
-                }
-                if (phone->text().trimmed().isEmpty()) valid = form->error(phone, "Vui lòng nhập số điện thoại.");
-                else if (!SoDienThoaiHopLe(phone->text().toStdString())) valid = form->error(phone,
-                    "Số điện thoại không được chứa chữ; chỉ được chứa chữ số, bắt đầu bằng 0 và dài từ 9 đến 11 số.");
+                for (auto* field : {code, surname, given, phone}) if (!form->validate(field)) valid = false;
                 if (!valid) return;
                 Sinhvien value{code->text().toStdString(), surname->text().toStdString(), given->text().toStdString(),
                                gender->currentText().toStdString(), phone->text().toStdString()};
@@ -915,7 +936,7 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
                     code->clear(); surname->clear(); given->clear(); phone->clear();
                     gender->setCurrentIndex(0);
                     code->setFocus();
-                    form->status(success, true, 750);
+                    form->status(success, true, 3000);
                 }
             });
     } else {
@@ -944,29 +965,35 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
         form->addField("Niên khóa", year);
         form->addField("Học kỳ", semester, false);
         form->addField("Nhóm", group);
-        form->addField("Sĩ số tối thiểu", minimum, false);
+        form->addField("Sĩ số tối thiểu", minimum);
         form->addField("Sĩ số tối đa", maximum, false);
         const QString yearHint = "Niên khóa phải có dạng YYYY-YYYY và gồm hai năm liên tiếp.";
+        form->rule(course, [=]() -> QString {
+            return course->currentData().toString().isEmpty() ? "Vui lòng chọn môn học." : QString();
+        });
+        form->rule(group, [=]() -> QString {
+            return group->text().trimmed().isEmpty() ? "Vui lòng nhập nhóm." : QString();
+        });
+        form->rule(year, [=]() -> QString {
+            const QString term = year->text().trimmed();
+            static const QRegularExpression pattern("^[0-9]{4}-[0-9]{4}$");
+            if (!pattern.match(term).hasMatch() || !NienKhoaHopLe(term.toStdString())) return yearHint;
+            const QString current = q(NienKhoaHienTai());
+            if (term < current) return "Niên khóa không được cũ hơn niên khóa hiện tại " + current + ".";
+            return {};
+        });
+        form->rule(minimum, [=]() -> QString {
+            return minimum->value() > maximum->value() ? "Sĩ số tối thiểu không được lớn hơn sĩ số tối đa." : QString();
+        });
+        connect(maximum, &QSpinBox::valueChanged, form, [=] {
+            if (minimum->property("invalid").toBool()) form->validate(minimum);
+        });
         form->finish(editing ? QString() : yearHint, "creditClassInputHint", [=] {
+            for (QWidget* field : std::initializer_list<QWidget*>{course, year, group, minimum}) {
+                if (!form->validate(field)) { field->setFocus(); return; }
+            }
             const QString subjectCode = course->currentData().toString();
             const QString termYear = year->text().trimmed();
-            if (subjectCode.isEmpty()) { form->error(course, "Vui lòng chọn môn học."); return; }
-            if (group->text().trimmed().isEmpty()) { form->error(group, "Vui lòng nhập nhóm."); group->setFocus(); return; }
-            static const QRegularExpression yearPattern("^[0-9]{4}-[0-9]{4}$");
-            if (!yearPattern.match(termYear).hasMatch() || !NienKhoaHopLe(termYear.toStdString())) {
-                form->error(year, yearHint); year->setFocus(); return;
-            }
-            const QString current = q(NienKhoaHienTai());
-            if (termYear < current) {
-                form->error(year, "Niên khóa không được cũ hơn niên khóa hiện tại " + current + ".");
-                year->setFocus();
-                return;
-            }
-            if (minimum->value() > maximum->value()) {
-                QMessageBox::warning(form, "Sĩ số không hợp lệ", "Sĩ số tối thiểu không được lớn hơn sĩ số tối đa.");
-                minimum->setFocus();
-                return;
-            }
             Loptinchi value{0, subjectCode.toStdString(), termYear.toStdString(), semester->value(), group->value(),
                              minimum->value(), maximum->value(), false, nullptr};
             std::string error;
@@ -978,7 +1005,7 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
                 year->clear();
                 semester->setValue(1); group->setValue(1); minimum->setValue(20); maximum->setValue(50);
                 course->setFocus();
-                form->status(success, true, 750);
+                form->status(success, true, 3000);
             }
         });
     }

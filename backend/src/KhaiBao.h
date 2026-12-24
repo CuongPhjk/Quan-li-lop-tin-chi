@@ -130,12 +130,12 @@ struct DS_LOP {
 // ==========================================
 
 struct PhienBanDuLieu {
-    unsigned long long monHoc = 0;
-    unsigned long long danhSachLop = 0;
-    unsigned long long lopSinhVien = 0;
-    unsigned long long lopTinChi = 0;
-    unsigned long long dangKy = 0;
-    unsigned long long diem = 0;
+    int monHoc = 0;
+    int danhSachLop = 0;
+    int lopSinhVien = 0;
+    int lopTinChi = 0;
+    int dangKy = 0;
+    int diem = 0;
 };
 
 // ==========================================

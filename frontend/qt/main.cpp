@@ -22,35 +22,33 @@ int main(int argc, char** argv) {
         dataDirectory = QFileInfo::exists(QDir(localData).filePath("monhoc.txt"))
             ? localData : QString::fromUtf8(QLTC_SOURCE_DATA_DIR);
     }
-    DS_LOP* dsLop = new DS_LOP{};
-    DS_LTC* dsLTC = new DS_LTC{};
+    DS_LOP dslop;
+    DS_LTC dsltc;
     DS_MON_HOC dsMonHoc;
     PhienBanDuLieu phienBan;
     string tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi;
     string loi;
 
     const QDir folder(dataDirectory);
-    if (NapDanhSachMonHoc(dsMonHoc, *dsLTC, tenFileMonHoc, phienBan,
+    if (NapDanhSachMonHoc(dsMonHoc, dsltc, tenFileMonHoc, phienBan,
                          folder.filePath("monhoc.txt").toStdString(), loi)
-        && NapDanhSachLopSinhVien(*dsLop, tenFileLopSinhVien, phienBan,
+        && NapDanhSachLopSinhVien(dslop, tenFileLopSinhVien, phienBan,
                                  folder.filePath("lopsinhvien.txt").toStdString(), loi)) {
-        NapDanhSachLopTinChi(*dsLTC, dsMonHoc.root, tenFileLopTinChi, phienBan,
+        NapDanhSachLopTinChi(dsltc, dsMonHoc.root, tenFileLopTinChi, phienBan,
                             folder.filePath("loptinchi.txt").toStdString(), loi);
     }
 
     int exitCode;
     {
-        MainWindow window(*dsLop, *dsLTC, dsMonHoc, phienBan,
+        MainWindow window(dslop, dsltc, dsMonHoc, phienBan,
                           tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi, loi);
         window.show();
         exitCode = app.exec();
     }
 
-    GiaiPhongDanhSachLopTinChi(*dsLTC, dsMonHoc.root);
-    GiaiPhongDanhSachLop(*dsLop);
+    GiaiPhongDanhSachLopTinChi(dsltc, dsMonHoc.root);
+    GiaiPhongDanhSachLop(dslop);
     GiaiPhongDanhSachMonHoc(dsMonHoc);
-    delete dsLTC;
-    delete dsLop;
     return exitCode;
 }
 

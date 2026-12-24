@@ -93,13 +93,15 @@ void GomDiem(DS_LTC& dsLTC, treeMH dsMonHoc, int soMonHoc, PTRSV sinhVien[], int
             float& diemCaoNhat = cotDiem.diem[dong];
             if (dk.DIEM <= diemCaoNhat) continue;
 
+            double diemMoi = dk.DIEM;
+
             if (diemCaoNhat < 0) {
                 // Lần đầu có điểm hợp lệ của môn này.
-                tongDiem += static_cast<double>(dk.DIEM) * cotDiem.tinChi;
+                tongDiem += diemMoi * cotDiem.tinChi;
                 tongTinChi += cotDiem.tinChi;
             } else {
                 // Học cải thiện: chỉ cộng phần điểm tăng thêm.
-                tongDiem += (static_cast<double>(dk.DIEM) - diemCaoNhat) * cotDiem.tinChi;
+                tongDiem += (diemMoi - diemCaoNhat) * cotDiem.tinChi;
             }
             diemCaoNhat = dk.DIEM;
         }

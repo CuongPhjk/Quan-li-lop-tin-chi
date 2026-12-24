@@ -244,7 +244,7 @@ void Table::fixedColumn(int column, int width) {
     setColumnWidth(column, width);
 }
 
-NotificationBanner::NotificationBanner(bool dismissible, int duration) : duration_(duration) {
+NotificationBanner::NotificationBanner() {
     QHBoxLayout* layout = new QHBoxLayout(this);
     layout->setContentsMargins(14, 10, 14, 10);
     layout->setSpacing(10);
@@ -253,14 +253,12 @@ NotificationBanner::NotificationBanner(bool dismissible, int duration) : duratio
     message_->setWordWrap(true);
     layout->addWidget(icon_);
     layout->addWidget(message_, 1);
-    if (dismissible) {
-        QPushButton* close = button("✕", "");
-        close->setStyleSheet("QPushButton { border: none; background: transparent; color: #94a3b8;"
-                            "font-size: 12px; font-weight: bold; padding: 2px 6px; border-radius: 4px; }"
-                            "QPushButton:hover { background: rgba(0,0,0,0.06); color: #475569; }");
-        connect(close, &QPushButton::clicked, this, &QWidget::hide);
-        layout->addWidget(close);
-    }
+    QPushButton* close = button("✕", "");
+    close->setStyleSheet("QPushButton { border: none; background: transparent; color: #94a3b8;"
+                        "font-size: 12px; font-weight: bold; padding: 2px 6px; border-radius: 4px; }"
+                        "QPushButton:hover { background: rgba(0,0,0,0.06); color: #475569; }");
+    connect(close, &QPushButton::clicked, this, &QWidget::hide);
+    layout->addWidget(close);
     timer_.setSingleShot(true);
     connect(&timer_, &QTimer::timeout, this, &QWidget::hide);
     hide();
@@ -280,8 +278,7 @@ void NotificationBanner::message(const QString& text, NoticeKind kind, int durat
     message_->setText(text);
     message_->setStyleSheet("color: " + color[4] + "; font-size: 13px; background: transparent;");
     show();
-    const int timeout = duration < 0 ? duration_ : duration;
-    if (timeout > 0) timer_.start(timeout);
+    timer_.start(duration);
 }
 
 EditorPanel::EditorPanel(QScrollArea* content)
@@ -424,9 +421,9 @@ Page::Page(const PhienBanDuLieu& versions, unsigned dependencies, bool dashboard
     root->addWidget(sidebar);
     QWidget* right = new QWidget;
     right->setObjectName(dashboard ? "dashboardRight" : "subjectRight");
-    QVBoxLayout* layout = new QVBoxLayout(right);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
+    mainColumn = new QVBoxLayout(right);
+    mainColumn->setContentsMargins(0, 0, 0, 0);
+    mainColumn->setSpacing(0);
     CampusBackground* top = new CampusBackground(true);
     top->setObjectName("topbar");
     top->setFixedHeight(56);
@@ -436,7 +433,7 @@ Page::Page(const PhienBanDuLieu& versions, unsigned dependencies, bool dashboard
     bar->addStretch();
     top->setStyleSheet("QFrame#topbar { background: transparent; border: none; }"
                       "QLabel#topbarTitle { background: transparent; color: #12345b; font-size: 21px; font-weight: 700; }");
-    layout->addWidget(top);
+    mainColumn->addWidget(top);
     QScrollArea* scroll = new QScrollArea;
     scroll->setObjectName(dashboard ? "dashboardScroll" : "subjectScroll");
     scroll->setFrameShape(QFrame::NoFrame);
@@ -448,8 +445,8 @@ Page::Page(const PhienBanDuLieu& versions, unsigned dependencies, bool dashboard
     body->setContentsMargins(14, 12, 14, 14);
     body->setSpacing(dashboard ? 15 : 10);
     scroll->setWidget(content);
-    if (dashboard) layout->addWidget(scroll, 1);
-    else { editor = new EditorPanel(scroll); layout->addWidget(editor, 1); }
+    if (dashboard) mainColumn->addWidget(scroll, 1);
+    else { editor = new EditorPanel(scroll); mainColumn->addWidget(editor, 1); }
     root->addWidget(right, 1);
     setStyleSheet(QString::fromUtf8(dashboard ? PageStyles::dashboard : PageStyles::subject));
 }
@@ -578,77 +575,3 @@ void Table::fitPageRows(int capacity, int preferredHeight) {
     const int rowHeight = qBound(32, viewport()->height() / capacity, preferredHeight);
     for (int row = 0; row < rowCount(); ++row) if (this->rowHeight(row) != rowHeight) setRowHeight(row, rowHeight);
 }
-
-void toast(QWidget* parent, const QString& text, NoticeKind kind) {
-    const QString styles[][7] = {
-        {"✓", "#ecfdf5", "#a7f3d0", "#059669", "#065f46", "#047857", "Thành công"},
-        {"✕", "#fef2f2", "#fecaca", "#dc2626", "#991b1b", "#b91c1c", "Lỗi"},
-        {"⚠", "#fffbeb", "#fde68a", "#d97706", "#92400e", "#b45309", "Cảnh báo"},
-        {"ℹ", "#eff6ff", "#bfdbfe", "#2563eb", "#1e40af", "#1d4ed8", "Thông báo"}
-    };
-    const int durations[] = {3000, 4000, 3500, 3000};
-    const int index = static_cast<int>(kind);
-    const QString* style = styles[index];
-    QFrame* frame = new QFrame(parent);
-    frame->setWindowFlags(Qt::SubWindow | Qt::FramelessWindowHint);
-    frame->setAttribute(Qt::WA_TranslucentBackground);
-    frame->setFixedWidth(340);
-    frame->setObjectName("toastFrame");
-    frame->setStyleSheet(QString(
-        "QFrame#toastFrame { background-color: %1; border: 1px solid %2; border-radius: 10px; }"
-        "QLabel#toastIcon { color: %3; font-size: 18px; font-weight: bold; background: transparent; }"
-        "QLabel#toastTitle { color: %4; font-size: 13px; font-weight: 700; background: transparent; }"
-        "QLabel#toastMessage { color: %5; font-size: 12px; background: transparent; }"
-        "QPushButton#toastClose { border: none; background: transparent; color: #94a3b8;"
-        "font-size: 13px; font-weight: bold; padding: 2px 6px; }"
-        "QPushButton#toastClose:hover { background: rgba(0,0,0,0.06); color: #475569; border-radius: 8px; }")
-        .arg(style[1], style[2], style[3], style[4], style[5]));
-    QHBoxLayout* row = new QHBoxLayout(frame);
-    row->setContentsMargins(14, 12, 14, 12);
-    row->setSpacing(10);
-    QLabel* icon = label(style[0], "toastIcon");
-    icon->setAlignment(Qt::AlignTop | Qt::AlignHCenter);
-    row->addWidget(icon);
-    QVBoxLayout* column = new QVBoxLayout;
-    column->setSpacing(3);
-    column->addWidget(label(style[6], "toastTitle"));
-    QLabel* message = label(text, "toastMessage");
-    message->setWordWrap(true);
-    column->addWidget(message);
-    row->addLayout(column, 1);
-    QPushButton* close = button("✕", "toastClose");
-    row->addWidget(close, 0, Qt::AlignTop);
-    QGraphicsOpacityEffect* opacity = new QGraphicsOpacityEffect(frame);
-    opacity->setOpacity(0);
-    frame->setGraphicsEffect(opacity);
-    QPropertyAnimation* fade = new QPropertyAnimation(opacity, "opacity", frame);
-    fade->setDuration(250);
-    fade->setStartValue(0.);
-    fade->setEndValue(1.);
-    fade->setEasingCurve(QEasingCurve::OutCubic);
-    QTimer* life = new QTimer(frame);
-    life->setSingleShot(true);
-    QObject::connect(fade, &QPropertyAnimation::finished, life, [life, duration = durations[index]] { life->start(duration); });
-    auto dismiss = [frame, opacity, life, fade] {
-        if (frame->property("closing").toBool()) return;
-        frame->setProperty("closing", true);
-        life->stop();
-        fade->stop();
-        QPropertyAnimation* out = new QPropertyAnimation(opacity, "opacity", frame);
-        out->setDuration(200);
-        out->setStartValue(opacity->opacity());
-        out->setEndValue(0.);
-        out->setEasingCurve(QEasingCurve::InCubic);
-        QObject::connect(out, &QPropertyAnimation::finished, frame, &QObject::deleteLater);
-        out->start();
-    };
-    QObject::connect(close, &QPushButton::clicked, frame, dismiss);
-    QObject::connect(life, &QTimer::timeout, frame, dismiss);
-    int y = 20;
-    for (QFrame* existing : parent->findChildren<QFrame*>("toastFrame", Qt::FindDirectChildrenOnly))
-        if (existing->isVisible()) y += existing->height() + 10;
-    frame->move(parent->width() - frame->width() - 20, y);
-    frame->show();
-    fade->start();
-}
-

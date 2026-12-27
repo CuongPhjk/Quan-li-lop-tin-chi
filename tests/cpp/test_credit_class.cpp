@@ -148,6 +148,14 @@ int main() {
     assert(TimLopTinChi(duLieu.dsLopTinChi, nienKhoaTuongLai, 3, "INT100", 1)
            == TimLopTinChiTheoMa(duLieu.dsLopTinChi, 4));
     duLieu.tenFileLopTinChi.clear();
+    Loptinchi* lopCanLuu = TimLopTinChiTheoMa(duLieu.dsLopTinChi, 4);
+    assert(lopCanLuu != nullptr);
+    Loptinchi thayDoiSiSo = *lopCanLuu;
+    ++thayDoiSiSo.SOSVMAX;
+    assert(!CapNhatVaLuuLopTinChi(duLieu.dsLopTinChi, duLieu.dsMonHoc.root,
+        duLieu.tenFileLopTinChi, duLieu.phienBanDuLieu, 4, thayDoiSiSo, daThayDoi, loi));
+    assert(daThayDoi && loi == u8"Không thể mở tệp dữ liệu để ghi: ");
+    assert(lopCanLuu->SOSVMAX == thayDoiSiSo.SOSVMAX);
 
     DuLieuKiemThu duLieuDocLai;
     assert(ThemMonHoc(duLieuDocLai.dsMonHoc.root, duLieuDocLai.dsMonHoc.soMonHoc, duLieuDocLai.dsLopTinChi,
@@ -197,11 +205,16 @@ int main() {
     assert(dsDocLai.nodes[1]->dssvdk->next->dk.MASV == "SV01");
     assert(TimLopTinChiTheoMa(dsDocLai, 9) == dsDocLai.nodes[1]);
     assert(TimLopTinChiTheoMa(dsDocLai, 3) == nullptr);
+    assert(TimViTriLopTinChiTheoMa(dsDocLai, 2) == 0);
+    assert(TimViTriLopTinChiTheoMa(dsDocLai, 1) == -1);
+    assert(TimViTriLopTinChiTheoMa(dsDocLai, 10) == -1);
     MangKetQua<Loptinchi*> lopTheoKy;
-    LayLopTinChiTheoKy(dsDocLai, "2026-2027", 1, lopTheoKy);
-    assert(lopTheoKy.size() == 2 && lopTheoKy[0]->MALOPTC == 2 && lopTheoKy[1]->MALOPTC == 9);
+    LocLopTinChi(dsDocLai, duLieuDocLai.dsMonHoc.root, "", "2026-2027", 0, 1, lopTheoKy);
+    assert(lopTheoKy.size() == 2 && lopTheoKy[0] == dsDocLai.nodes[0] && lopTheoKy[1] == dsDocLai.nodes[1]);
+    LocLopTinChi(dsDocLai, duLieuDocLai.dsMonHoc.root, "", "2026-2027", 0, 2, lopTheoKy);
+    assert(lopTheoKy.empty());
     GiaiPhongMangKetQua(lopTheoKy);
-    assert(TimLopTinChi(dsDocLai, "2026-2027", 1, "INT100", 1) == dsDocLai.nodes[1]);
+    assert(TimLopTinChi(dsDocLai, " 2026-2027 ", 1, " int100 ", 1) == dsDocLai.nodes[1]);
     assert(dsDocLai.daTaoTraCuu && dsDocLai.soLuongTraCuu == 3);
     assert(dsDocLai.dsTraCuu[0].node->dk.MASV == "SV01");
     assert(dsDocLai.dsTraCuu[0].lopTinChi->MALOPTC == 2);

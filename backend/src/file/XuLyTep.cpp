@@ -4,7 +4,9 @@
 #include <fstream>
 #include <sstream>
 
-
+// ==========================================
+// XỬ LÝ DÒNG DỮ LIỆU CHUNG
+// ==========================================
 
 void ChuanHoaDong(string& dong, int soDong) {
     size_t doDai = dong.length();
@@ -22,30 +24,9 @@ void ChuanHoaDong(string& dong, int soDong) {
     dong = dongChuan;
 }
 
-
-bool KiemTraSinhVienTrongTep(const Sinhvien& sinhVien, string& loi) {
-    if (!MaSinhVienHopLe(sinhVien.MASV, true)) {
-        loi = "Mã sinh viên chỉ được chứa chữ cái, chữ số và tối đa 15 ký tự.";
-        return false;
-    }
-    if (sinhVien.HO.empty() || sinhVien.TEN.empty()
-        || DemSoKyTuUtf8(sinhVien.HO) > 40
-        || DemSoKyTuUtf8(sinhVien.TEN) > 15
-        || sinhVien.HO.find('|') != string::npos
-        || sinhVien.TEN.find('|') != string::npos) {
-        loi = "Họ hoặc tên sinh viên không hợp lệ.";
-        return false;
-    }
-    if (!PhaiHopLe(sinhVien.PHAI, true)) {
-        loi = u8"Phái chỉ được là Nam hoặc Nữ.";
-        return false;
-    }
-    if (!SoDienThoaiHopLe(sinhVien.SODT, true)) {
-        loi = "Số điện thoại không được chứa chữ; chỉ được chứa chữ số, bắt đầu bằng 0 và dài từ 9 đến 11 số.";
-        return false;
-    }
-    return true;
-}
+// ==========================================
+// ĐỌC VÀ GHI FILE MÔN HỌC
+// ==========================================
 
 bool DocMotDongMonHoc(
     const string& dong,
@@ -85,194 +66,6 @@ bool DocMotDongMonHoc(
     return true;
 }
 
-void GhiCayMonHoc(ofstream& tep, treeMH goc) {
-    if (goc == nullptr) return;
-
-    GhiCayMonHoc(tep, goc->left);
-    tep << goc->mh.MAMH << '|'
-        << goc->mh.TENMH << '|'
-        << goc->mh.STCLT << '|'
-        << goc->mh.STCTH << '\n';
-    GhiCayMonHoc(tep, goc->right);
-}
-
-bool DocMotDongLopTinChi(
-    const string& dong,
-    Loptinchi& lopTinChi,
-    string& loi
-) {
-    // Dòng đã được kiểm tra UTF-8 trong DocDanhSachLopTinChi.
-    string cot[8];
-    if (!TachChuoi(dong, '|', cot, 8)) {
-        loi = "Mỗi dòng lớp tín chỉ phải có đúng 8 cột.";
-        return false;
-    }
-
-    int huyLop = 0;
-    if (!ChuyenSangSoNguyen(cot[0], lopTinChi.MALOPTC)
-        || !ChuyenSangSoNguyen(cot[3], lopTinChi.HOCKY)
-        || !ChuyenSangSoNguyen(cot[4], lopTinChi.NHOM)
-        || !ChuyenSangSoNguyen(cot[5], lopTinChi.SOSVMIN)
-        || !ChuyenSangSoNguyen(cot[6], lopTinChi.SOSVMAX)
-        || !ChuyenSangSoNguyen(cot[7], huyLop)) {
-        loi = "Mã lớp, học kỳ, nhóm, sĩ số và trạng thái phải là số nguyên.";
-        return false;
-    }
-
-    lopTinChi.MAMH = ChuanHoaMa(cot[1]);
-    lopTinChi.NIENKHOA = XoaKhoangTrangDauCuoi(cot[2]);
-    lopTinChi.HUYLOP = huyLop == 1;
-    lopTinChi.dssvdk = nullptr;
-    lopTinChi.soDangKyHieuLuc = 0;
-    lopTinChi.soDangKy = 0;
-
-    if (lopTinChi.MALOPTC <= 0) {
-        loi = "Mã lớp tín chỉ phải lớn hơn 0.";
-        return false;
-    }
-    if (lopTinChi.MAMH.empty()) {
-        loi = "Mã môn học không được để trống.";
-        return false;
-    }
-    if (!NienKhoaHopLe(lopTinChi.NIENKHOA)) {
-        loi = "Niên khóa phải có dạng YYYY-YYYY và hai năm liên tiếp.";
-        return false;
-    }
-    if (!HocKyHopLe(lopTinChi.HOCKY)
-        || !NhomHopLe(lopTinChi.NHOM)) {
-        loi = "Học kỳ phải từ 1 đến 3 và nhóm phải lớn hơn 0.";
-        return false;
-    }
-    if (!SiSoHopLe(lopTinChi.SOSVMIN, lopTinChi.SOSVMAX)) {
-        loi = "Sĩ số phải thỏa mãn 0 < tối thiểu <= tối đa.";
-        return false;
-    }
-    if (huyLop != 0 && huyLop != 1) {
-        loi = "Trạng thái hủy lớp chỉ được là 0 hoặc 1.";
-        return false;
-    }
-    return true;
-}
-
-namespace {
-
-struct DongLopTinChi {
-    Loptinchi* lop;
-    int soDong;
-};
-
-bool LopTinChiDungTruocTheoMa(const DongLopTinChi& a, const DongLopTinChi& b) {
-    if (a.lop->MALOPTC != b.lop->MALOPTC) return a.lop->MALOPTC < b.lop->MALOPTC;
-    return a.soDong < b.soDong;
-}
-
-bool LopTinChiDungTruocTheoBoKhoa(const DongLopTinChi& a, const DongLopTinChi& b) {
-    int ketQua = SoSanhBoKhoaLopTinChi(*a.lop, *b.lop);
-    if (ketQua != 0) return ketQua < 0;
-    return a.soDong < b.soDong;
-}
-
-int KiemTraTrungLopTinChi(DS_LTC& dsLTC, DongLopTinChi ds[], int soLuong, int dongTheoViTri[], string& loi) {
-    int dongTrung = 0;
-    int dongTruoc = 0;
-
-    MergeSort(ds, soLuong, LopTinChiDungTruocTheoMa);
-    for (int i = 0; i < soLuong; ++i) {
-        dsLTC.nodes[i] = ds[i].lop;
-        dongTheoViTri[i] = ds[i].soDong;
-    }
-    for (int i = 1; i < soLuong; ++i) {
-        if (ds[i].lop->MALOPTC == ds[i - 1].lop->MALOPTC
-            && (dongTrung == 0 || ds[i].soDong < dongTrung)) {
-            dongTrung = ds[i].soDong;
-            dongTruoc = ds[i - 1].soDong;
-            loi = "Mã lớp tín chỉ bị trùng.";
-        }
-    }
-
-    MergeSort(ds, soLuong, LopTinChiDungTruocTheoBoKhoa);
-    for (int i = 1; i < soLuong; ++i) {
-        if (SoSanhBoKhoaLopTinChi(*ds[i].lop, *ds[i - 1].lop) == 0
-            && (dongTrung == 0 || ds[i].soDong < dongTrung
-                || (ds[i].soDong == dongTrung && ds[i - 1].soDong < dongTruoc))) {
-            dongTrung = ds[i].soDong;
-            dongTruoc = ds[i - 1].soDong;
-            loi = "Lớp tín chỉ bị trùng môn, niên khóa, học kỳ và nhóm.";
-        }
-    }
-    return dongTrung;
-}
-
-// Chỉ đọc lại file khi có đăng ký bị trùng để xác định đúng dòng lỗi.
-int TimDongDangKyTrungMa(const string& tenFile, DS_LTC& dsLTC,
-                         Loptinchi* lop, int dongLop) {
-    ifstream tep(tenFile);
-    if (!tep) return 0;
-
-    string dong;
-    int soDong = 0;
-    while (soDong < dongLop && getline(tep, dong)) ++soDong;
-
-    PTRDK node = lop->dssvdk;
-    while (node != nullptr && getline(tep, dong)) {
-        ChuanHoaDong(dong, ++soDong);
-        if (XoaKhoangTrangDauCuoi(dong).empty()) continue;
-        if (dong == "#") break;
-
-        int viTriDau = TimViTriDangKyDauTien(dsLTC, node->dk.MASV);
-        for (int i = viTriDau; i >= 0 && i < dsLTC.soLuongTraCuu
-             && dsLTC.dsTraCuu[i].node->dk.MASV == node->dk.MASV; ++i) {
-            if (dsLTC.dsTraCuu[i].lopTinChi == lop) {
-                if (dsLTC.dsTraCuu[i].node != node) return soDong;
-                break;
-            }
-        }
-        node = node->next;
-    }
-    return 0;
-}
-
-}  // namespace
-
-bool DocDongDangKy(const string& dong, Loptinchi& lop, PTRDK& cuoi, string& loi) {
-    string cot[4];
-    int soCot = TachChuoiDemCot(dong, '|', cot, 4);
-    if (soCot != 3 && soCot != 4) {
-        loi = "Dòng đăng ký phải có 3 cột: mã SV, điểm, hủy đăng ký.";
-        return false;
-    }
-    bool cuBonCot = soCot == 4;
-    string maSV = ChuanHoaMa(cot[0]);
-    int huy = 0, daDiem = 0;
-    float diem = 0;
-    if (!MaSinhVienHopLe(maSV, true)) {
-        loi = "Mã sinh viên đăng ký không hợp lệ.";
-        return false;
-    }
-    if (!ChuyenSangSoNguyen(cot[2], huy)
-        || (cuBonCot && !ChuyenSangSoNguyen(cot[3], daDiem))
-        || (huy != 0 && huy != 1) || (daDiem != 0 && daDiem != 1)) {
-        loi = "Trạng thái đăng ký và điểm chỉ được là 0 hoặc 1.";
-        return false;
-    }
-    istringstream chuoiDiem(cot[1]);
-    char kyTuDu;
-    if (!(chuoiDiem >> diem) || (chuoiDiem >> kyTuDu)
-        || (diem != -1.0F && !DiemHopLe(diem))) {
-        loi = "Điểm phải từ 0 đến 10 hoặc -1 nếu chưa nhập.";
-        return false;
-    }
-    if (cuBonCot && !daDiem) diem = -1.0F;
-    PTRDK moi = new nodeDK{{maSV, diem, huy == 1}, nullptr};
-    if (cuoi == nullptr) lop.dssvdk = moi;
-    else cuoi->next = moi;
-    cuoi = moi;
-    ++lop.soDangKy;
-    if (!moi->dk.HUYDK) ++lop.soDangKyHieuLuc;
-    return true;
-}
-
-
 namespace {
 
 struct DongMonHoc {
@@ -296,6 +89,17 @@ void DungCayCanBang(treeMH& root, DongMonHoc ds[], int trai, int phai) {
     DungCayCanBang(root->right, ds, giua + 1, phai);
 }
 
+}
+
+void GhiCayMonHoc(ofstream& tep, treeMH goc) {
+    if (goc == nullptr) return;
+
+    GhiCayMonHoc(tep, goc->left);
+    tep << goc->mh.MAMH << '|'
+        << goc->mh.TENMH << '|'
+        << goc->mh.STCLT << '|'
+        << goc->mh.STCTH << '\n';
+    GhiCayMonHoc(tep, goc->right);
 }
 
 bool DocDanhSachMonHoc(
@@ -405,6 +209,34 @@ bool GhiDanhSachMonHoc(string tenFile, treeMH dsMonHoc, string& loi) {
     return true;
 }
 
+// ==========================================
+// ĐỌC VÀ GHI FILE LỚP HÀNH CHÍNH VÀ SINH VIÊN
+// ==========================================
+
+bool KiemTraSinhVienTrongTep(const Sinhvien& sinhVien, string& loi) {
+    if (!MaSinhVienHopLe(sinhVien.MASV, true)) {
+        loi = "Mã sinh viên chỉ được chứa chữ cái, chữ số và tối đa 15 ký tự.";
+        return false;
+    }
+    if (sinhVien.HO.empty() || sinhVien.TEN.empty()
+        || DemSoKyTuUtf8(sinhVien.HO) > 40
+        || DemSoKyTuUtf8(sinhVien.TEN) > 15
+        || sinhVien.HO.find('|') != string::npos
+        || sinhVien.TEN.find('|') != string::npos) {
+        loi = "Họ hoặc tên sinh viên không hợp lệ.";
+        return false;
+    }
+    if (!PhaiHopLe(sinhVien.PHAI, true)) {
+        loi = u8"Phái chỉ được là Nam hoặc Nữ.";
+        return false;
+    }
+    if (!SoDienThoaiHopLe(sinhVien.SODT, true)) {
+        loi = "Số điện thoại không được chứa chữ; chỉ được chứa chữ số, bắt đầu bằng 0 và dài từ 9 đến 11 số.";
+        return false;
+    }
+    return true;
+}
+
 // Chỉ đọc lại file khi đã phát hiện mã trùng để báo đúng dòng xuất hiện lần hai.
 int TimDongSinhVienTrungMa(const string& tenFile, DS_LOP& dsLop, int soDongCuoiHopLe) {
     ifstream tep(tenFile);
@@ -444,7 +276,6 @@ bool DocDanhSachLopSinhVien(string tenFile, DS_LOP& dsLop, string& loi) {
     int soDong = 0;
     int soDongCuoiHopLe = 0;
     PTRSV cuoi = nullptr;
-    bool tangDanTheoTen = true;
     while (getline(tep, dong)) {
         ChuanHoaDong(dong, ++soDong);
         if (XoaKhoangTrangDauCuoi(dong).empty()) continue;
@@ -454,12 +285,8 @@ bool DocDanhSachLopSinhVien(string tenFile, DS_LOP& dsLop, string& loi) {
         } else if (dong == "#") {
             if (maLop.empty()) loiDong = "Dấu # không có lớp tương ứng.";
             else {
-                if (!tangDanTheoTen) {
-                    SapXepDanhSachSinhVienTheoTen(dsLop.nodes[dsLop.n - 1]);
-                }
                 maLop.clear();
                 cuoi = nullptr;
-                tangDanTheoTen = true;
             }
         } else if (maLop.empty()) {
             string cot[2];
@@ -471,7 +298,7 @@ bool DocDanhSachLopSinhVien(string tenFile, DS_LOP& dsLop, string& loi) {
                 if (!MaHopLe(ma, 15, true)) {
                     loiDong = "Mã lớp trong tệp không hợp lệ, tối đa 15 ký tự.";
                 } else if (TenLopHopLe(ten, loiDong)
-                           && ThemLopDaChuanHoa(dsLop, Lop{ma, ten, nullptr}, loiDong)) {
+                           && ThemLop(dsLop, Lop{ma, ten, nullptr}, loiDong)) {
                     maLop = ma;
                 }
             }
@@ -488,9 +315,6 @@ bool DocDanhSachLopSinhVien(string tenFile, DS_LOP& dsLop, string& loi) {
                     if (cuoi == nullptr) {
                         lop.dssv = nodeMoi;
                     } else {
-                        if (tangDanTheoTen && SoSanhSinhVienTheoTen(cuoi->sv, sv) > 0) {
-                            tangDanTheoTen = false;
-                        }
                         cuoi->next = nodeMoi;
                     }
                     cuoi = nodeMoi;
@@ -547,6 +371,186 @@ bool GhiDanhSachLopSinhVien(string tenFile, DS_LOP& dsLop, string& loi) {
     tep.close();
     return true;
 }
+
+// ==========================================
+// ĐỌC VÀ GHI FILE LỚP TÍN CHỈ, ĐĂNG KÝ VÀ ĐIỂM
+// ==========================================
+
+bool DocMotDongLopTinChi(
+    const string& dong,
+    Loptinchi& lopTinChi,
+    string& loi
+) {
+    // Dòng đã được kiểm tra UTF-8 trong DocDanhSachLopTinChi.
+    string cot[8];
+    if (!TachChuoi(dong, '|', cot, 8)) {
+        loi = "Mỗi dòng lớp tín chỉ phải có đúng 8 cột.";
+        return false;
+    }
+
+    int huyLop = 0;
+    if (!ChuyenSangSoNguyen(cot[0], lopTinChi.MALOPTC)
+        || !ChuyenSangSoNguyen(cot[3], lopTinChi.HOCKY)
+        || !ChuyenSangSoNguyen(cot[4], lopTinChi.NHOM)
+        || !ChuyenSangSoNguyen(cot[5], lopTinChi.SOSVMIN)
+        || !ChuyenSangSoNguyen(cot[6], lopTinChi.SOSVMAX)
+        || !ChuyenSangSoNguyen(cot[7], huyLop)) {
+        loi = "Mã lớp, học kỳ, nhóm, sĩ số và trạng thái phải là số nguyên.";
+        return false;
+    }
+
+    lopTinChi.MAMH = ChuanHoaMa(cot[1]);
+    lopTinChi.NIENKHOA = XoaKhoangTrangDauCuoi(cot[2]);
+    lopTinChi.HUYLOP = huyLop == 1;
+    lopTinChi.dssvdk = nullptr;
+    lopTinChi.soDangKyHieuLuc = 0;
+    lopTinChi.soDangKy = 0;
+
+    if (lopTinChi.MALOPTC <= 0) {
+        loi = "Mã lớp tín chỉ phải lớn hơn 0.";
+        return false;
+    }
+    if (lopTinChi.MAMH.empty()) {
+        loi = "Mã môn học không được để trống.";
+        return false;
+    }
+    if (!NienKhoaHopLe(lopTinChi.NIENKHOA)) {
+        loi = "Niên khóa phải có dạng YYYY-YYYY và hai năm liên tiếp.";
+        return false;
+    }
+    if (!HocKyHopLe(lopTinChi.HOCKY)
+        || !NhomHopLe(lopTinChi.NHOM)) {
+        loi = "Học kỳ phải từ 1 đến 3 và nhóm phải lớn hơn 0.";
+        return false;
+    }
+    if (!SiSoHopLe(lopTinChi.SOSVMIN, lopTinChi.SOSVMAX)) {
+        loi = "Sĩ số phải thỏa mãn 0 < tối thiểu <= tối đa.";
+        return false;
+    }
+    if (huyLop != 0 && huyLop != 1) {
+        loi = "Trạng thái hủy lớp chỉ được là 0 hoặc 1.";
+        return false;
+    }
+    return true;
+}
+
+bool DocDongDangKy(const string& dong, Loptinchi& lop, PTRDK& cuoi, string& loi) {
+    string cot[4];
+    int soCot = TachChuoiDemCot(dong, '|', cot, 4);
+    if (soCot != 3 && soCot != 4) {
+        loi = "Dòng đăng ký phải có 3 cột: mã SV, điểm, hủy đăng ký.";
+        return false;
+    }
+    bool cuBonCot = soCot == 4;
+    string maSV = ChuanHoaMa(cot[0]);
+    int huy = 0, daDiem = 0;
+    float diem = 0;
+    if (!MaSinhVienHopLe(maSV, true)) {
+        loi = "Mã sinh viên đăng ký không hợp lệ.";
+        return false;
+    }
+    if (!ChuyenSangSoNguyen(cot[2], huy)
+        || (cuBonCot && !ChuyenSangSoNguyen(cot[3], daDiem))
+        || (huy != 0 && huy != 1) || (daDiem != 0 && daDiem != 1)) {
+        loi = "Trạng thái đăng ký và điểm chỉ được là 0 hoặc 1.";
+        return false;
+    }
+    istringstream chuoiDiem(cot[1]);
+    char kyTuDu;
+    if (!(chuoiDiem >> diem) || (chuoiDiem >> kyTuDu)
+        || (diem != -1.0F && !DiemHopLe(diem))) {
+        loi = "Điểm phải từ 0 đến 10 hoặc -1 nếu chưa nhập.";
+        return false;
+    }
+    if (cuBonCot && !daDiem) diem = -1.0F;
+    PTRDK moi = new nodeDK{{maSV, diem, huy == 1}, nullptr};
+    if (cuoi == nullptr) lop.dssvdk = moi;
+    else cuoi->next = moi;
+    cuoi = moi;
+    ++lop.soDangKy;
+    if (!moi->dk.HUYDK) ++lop.soDangKyHieuLuc;
+    return true;
+}
+
+namespace {
+
+struct DongLopTinChi {
+    Loptinchi* lop;
+    int soDong;
+};
+
+bool LopTinChiDungTruocTheoMa(const DongLopTinChi& a, const DongLopTinChi& b) {
+    if (a.lop->MALOPTC != b.lop->MALOPTC) return a.lop->MALOPTC < b.lop->MALOPTC;
+    return a.soDong < b.soDong;
+}
+
+bool LopTinChiDungTruocTheoBoKhoa(const DongLopTinChi& a, const DongLopTinChi& b) {
+    int ketQua = SoSanhBoKhoaLopTinChi(*a.lop, *b.lop);
+    if (ketQua != 0) return ketQua < 0;
+    return a.soDong < b.soDong;
+}
+
+int KiemTraTrungLopTinChi(DS_LTC& dsLTC, DongLopTinChi ds[], int soLuong, int dongTheoViTri[], string& loi) {
+    int dongTrung = 0;
+    int dongTruoc = 0;
+
+    MergeSort(ds, soLuong, LopTinChiDungTruocTheoMa);
+    for (int i = 0; i < soLuong; ++i) {
+        dsLTC.nodes[i] = ds[i].lop;
+        dongTheoViTri[i] = ds[i].soDong;
+    }
+    for (int i = 1; i < soLuong; ++i) {
+        if (ds[i].lop->MALOPTC == ds[i - 1].lop->MALOPTC
+            && (dongTrung == 0 || ds[i].soDong < dongTrung)) {
+            dongTrung = ds[i].soDong;
+            dongTruoc = ds[i - 1].soDong;
+            loi = "Mã lớp tín chỉ bị trùng.";
+        }
+    }
+
+    MergeSort(ds, soLuong, LopTinChiDungTruocTheoBoKhoa);
+    for (int i = 1; i < soLuong; ++i) {
+        if (SoSanhBoKhoaLopTinChi(*ds[i].lop, *ds[i - 1].lop) == 0
+            && (dongTrung == 0 || ds[i].soDong < dongTrung
+                || (ds[i].soDong == dongTrung && ds[i - 1].soDong < dongTruoc))) {
+            dongTrung = ds[i].soDong;
+            dongTruoc = ds[i - 1].soDong;
+            loi = "Lớp tín chỉ bị trùng môn, niên khóa, học kỳ và nhóm.";
+        }
+    }
+    return dongTrung;
+}
+
+// Chỉ đọc lại file khi có đăng ký bị trùng để xác định đúng dòng lỗi.
+int TimDongDangKyTrungMa(const string& tenFile, DS_LTC& dsLTC,
+                         Loptinchi* lop, int dongLop) {
+    ifstream tep(tenFile);
+    if (!tep) return 0;
+
+    string dong;
+    int soDong = 0;
+    while (soDong < dongLop && getline(tep, dong)) ++soDong;
+
+    PTRDK node = lop->dssvdk;
+    while (node != nullptr && getline(tep, dong)) {
+        ChuanHoaDong(dong, ++soDong);
+        if (XoaKhoangTrangDauCuoi(dong).empty()) continue;
+        if (dong == "#") break;
+
+        int viTriDau = TimViTriDangKyDauTien(dsLTC, node->dk.MASV);
+        for (int i = viTriDau; i >= 0 && i < dsLTC.soLuongTraCuu
+             && dsLTC.dsTraCuu[i].node->dk.MASV == node->dk.MASV; ++i) {
+            if (dsLTC.dsTraCuu[i].lopTinChi == lop) {
+                if (dsLTC.dsTraCuu[i].node != node) return soDong;
+                break;
+            }
+        }
+        node = node->next;
+    }
+    return 0;
+}
+
+}  // namespace
 
 bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, treeMH dsMonHoc, string& loi) {
     loi.clear();
@@ -611,7 +615,6 @@ bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, treeMH dsMonHoc, string
         lopTrongTep.size(), dongTheoViTri, loiTrung);
     ChuanBiMangTraCuuDangKy(dsLTC);
 
-    // Merge Sort ổn định: các đăng ký cùng MASV trong cùng lớp nằm liền kề.
     int viTriLopTrung = -1;
     for (int i = 1; i < dsLTC.soLuongTraCuu; ++i) {
         TraCuuDangKy& a = dsLTC.dsTraCuu[i - 1];

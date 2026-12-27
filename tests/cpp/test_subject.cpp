@@ -27,6 +27,8 @@ int chieuCaoCay(treeMH root) {
 
 int main() {
     DuLieuKiemThu appData;
+    const auto fileMonHocBanDau = std::filesystem::current_path() / "test_subject_initial.txt";
+    appData.tenFileMonHoc = fileMonHocBanDau.string();
     std::string loi;
     bool daThayDoi;
 
@@ -39,43 +41,58 @@ int main() {
     Monhoc trungMa{"INT101", "Mon trung ma", 2, 0};
     assert(!ThemVaLuuMonHoc(appData.dsMonHoc, appData.dsLopTinChi, appData.tenFileMonHoc, appData.phienBanDuLieu, trungMa, loi));
 
-    Monhoc timThay{"", "", 0, 0};
-    assert(TimThongTinMonHoc(appData.dsMonHoc.root, " int101 ", timThay));
-    assert(timThay.MAMH == "INT101");
-    assert(timThay.TENMH == "Lap trinh C++");
+    treeMH timThay = TimMonHoc(appData.dsMonHoc.root, ChuanHoaMa(" int101 "));
+    assert(timThay != nullptr);
+    assert(timThay->mh.MAMH == "INT101");
+    assert(timThay->mh.TENMH == "Lap trinh C++");
 
-    int soLuong;
-    treeMH* danhSach = LayDanhSachMonHoc(appData.dsMonHoc.root, appData.dsMonHoc.soMonHoc, soLuong);
-    assert(soLuong == 2);
+    treeMH* danhSach = LayDanhSachMonHoc(appData.dsMonHoc.root, appData.dsMonHoc.soMonHoc);
+    assert(appData.dsMonHoc.soMonHoc == 2);
     assert(danhSach[0]->mh.TENMH == "Co so du lieu");
     assert(danhSach[1]->mh.TENMH == "Lap trinh C++");
     delete[] danhSach;
 
-    MangKetQua<Monhoc> theoTen;
+    MangKetQua<treeMH> theoTen;
     LocMonHoc(appData.dsMonHoc, theoTen, "", -1, -1, THU_TU_TANG_DAN);
     treeMH* mangTheoTen = appData.dsMonHoc.theoTen;
     assert(mangTheoTen[0] == TimMonHoc(appData.dsMonHoc.root, "DB101"));
-    assert(theoTen.size() == appData.dsMonHoc.soMonHoc && theoTen[0].MAMH == "DB101" && theoTen[1].MAMH == "INT101");
+    assert(theoTen.size() == appData.dsMonHoc.soMonHoc && theoTen[0] == mangTheoTen[0] && theoTen[0]->mh.MAMH == "DB101" && theoTen[1]->mh.MAMH == "INT101");
     LocMonHoc(appData.dsMonHoc, theoTen, "", -1, -1, THU_TU_GIAM_DAN);
-    assert(appData.dsMonHoc.theoTen == mangTheoTen && theoTen[0].MAMH == "INT101" && theoTen[1].MAMH == "DB101");
+    assert(appData.dsMonHoc.theoTen == mangTheoTen && theoTen[0]->mh.MAMH == "INT101" && theoTen[1]->mh.MAMH == "DB101");
+    LocMonHoc(appData.dsMonHoc, theoTen);
+    assert(theoTen.size() == 2 && theoTen[0]->mh.MAMH == "DB101" && theoTen[1]->mh.MAMH == "INT101");
+    assert(appData.dsMonHoc.theoTen == mangTheoTen);
     assert(CapNhatVaLuuMonHoc(appData.dsMonHoc, appData.tenFileMonHoc,
                              appData.phienBanDuLieu, "INT101", {"INT101", "Lap trinh C++", 4, 1},
                              daThayDoi, loi));
     assert(daThayDoi && appData.dsMonHoc.theoTen == mangTheoTen && mangTheoTen[1]->mh.STCLT == 4);
+    assert(theoTen[1] == timThay && theoTen[1]->mh.STCLT == 4);
 
     Monhoc duLieuMoi{"MA_KHONG_DUOC_DOI", "An toan lap trinh", 4, 0};
     assert(CapNhatVaLuuMonHoc(appData.dsMonHoc, appData.tenFileMonHoc, appData.phienBanDuLieu, "int101", duLieuMoi, daThayDoi, loi));
-    assert(TimThongTinMonHoc(appData.dsMonHoc.root, "INT101", timThay));
-    assert(timThay.MAMH == "INT101");
-    assert(timThay.TENMH == "An toan lap trinh");
+    timThay = TimMonHoc(appData.dsMonHoc.root, "INT101");
+    assert(timThay != nullptr);
+    assert(timThay->mh.MAMH == "INT101");
+    assert(timThay->mh.TENMH == "An toan lap trinh");
     assert(daThayDoi && appData.dsMonHoc.theoTen == nullptr);
     LocMonHoc(appData.dsMonHoc, theoTen, "", -1, -1, THU_TU_TANG_DAN);
-    assert(theoTen.size() == appData.dsMonHoc.soMonHoc && theoTen[0].MAMH == "INT101" && theoTen[1].MAMH == "DB101");
+    assert(theoTen.size() == appData.dsMonHoc.soMonHoc && theoTen[0]->mh.MAMH == "INT101" && theoTen[1]->mh.MAMH == "DB101");
     GiaiPhongMangKetQua(theoTen);
 
     assert(ThemVaLuuMonHoc(appData.dsMonHoc, appData.dsLopTinChi,
                           appData.tenFileMonHoc, appData.phienBanDuLieu, {"MAT101", "Toan", 3, 0}, loi));
     assert(appData.dsMonHoc.soMonHoc == 3 && appData.dsMonHoc.theoTen == nullptr);
+    MangKetQua<treeMH> theoMa;
+    LocMonHoc(appData.dsMonHoc, theoMa);
+    assert(theoMa.size() == 3 && theoMa[0]->mh.MAMH == "DB101"
+        && theoMa[1]->mh.MAMH == "INT101" && theoMa[2]->mh.MAMH == "MAT101");
+    LocMonHoc(appData.dsMonHoc, theoMa, " 101 ", 3, 0);
+    assert(theoMa.size() == 2 && theoMa[0]->mh.MAMH == "DB101" && theoMa[1]->mh.MAMH == "MAT101");
+    LocMonHoc(appData.dsMonHoc, theoMa, "AN TOAN", 4, 0);
+    assert(theoMa.size() == 1 && theoMa[0]->mh.MAMH == "INT101");
+    LocMonHoc(appData.dsMonHoc, theoMa, "", -1, 2);
+    assert(theoMa.empty() && appData.dsMonHoc.theoTen == nullptr);
+    GiaiPhongMangKetQua(theoMa);
     assert(ThemLopTinChi(appData.dsLopTinChi, appData.dsMonHoc.root,
                          {0, "INT101", "2026-2027", 1, 1, 1, 40}, loi));
     assert(ThemLopTinChi(appData.dsLopTinChi, appData.dsMonHoc.root,
@@ -85,7 +102,7 @@ int main() {
                               appData.phienBanDuLieu, "INT101", {"INT101", "Lap trinh nang cao", 3, 2},
                               daThayDoi, loi));
     assert(daThayDoi && TimMonHoc(appData.dsMonHoc.root, "INT101")->mh.soLopTinChi == 1);
-    assert(HuyLopTinChi(*appData.dsLopTinChi.nodes[0], loi));
+    appData.dsLopTinChi.nodes[0]->HUYLOP = true;
     assert(TimMonHoc(appData.dsMonHoc.root, "INT101")->mh.soLopTinChi == 1);
     assert(!XoaVaLuuMonHoc(appData.dsMonHoc, appData.tenFileMonHoc, appData.phienBanDuLieu, "INT101", loi));
 
@@ -102,6 +119,27 @@ int main() {
 
     appData.clear();
     assert(appData.dsMonHoc.soMonHoc == 0);
+    assert(std::filesystem::remove(fileMonHocBanDau));
+
+    // Xóa node có hai con với node thế mạng nằm sâu và có con phải.
+    for (const char* ma : {"MH20", "MH10", "MH40", "MH30", "MH35"}) {
+        assert(ThemMonHoc(appData.dsMonHoc.root, appData.dsMonHoc.soMonHoc, appData.dsLopTinChi,
+                          {ma, "Mon hoc", 3, 0}, loi));
+    }
+    assert(!XoaMonHoc(appData.dsMonHoc.root, appData.dsMonHoc.soMonHoc, "MH99", loi));
+    assert(loi == u8"Không tìm thấy môn học." && appData.dsMonHoc.soMonHoc == 5);
+    assert(XoaMonHoc(appData.dsMonHoc.root, appData.dsMonHoc.soMonHoc, " mh20 ", loi));
+    assert(appData.dsMonHoc.root->mh.MAMH == "MH30" && appData.dsMonHoc.soMonHoc == 4);
+    assert(appData.dsMonHoc.root->right->left->mh.MAMH == "MH35");
+    assert(XoaMonHoc(appData.dsMonHoc.root, appData.dsMonHoc.soMonHoc, "MH40", loi));
+    assert(appData.dsMonHoc.root->right->mh.MAMH == "MH35");
+    assert(XoaMonHoc(appData.dsMonHoc.root, appData.dsMonHoc.soMonHoc, "MH10", loi));
+    assert(XoaMonHoc(appData.dsMonHoc.root, appData.dsMonHoc.soMonHoc, "MH30", loi));
+    assert(appData.dsMonHoc.root->mh.MAMH == "MH35" && appData.dsMonHoc.soMonHoc == 1);
+    assert(XoaMonHoc(appData.dsMonHoc.root, appData.dsMonHoc.soMonHoc, "MH35", loi));
+    assert(appData.dsMonHoc.root == nullptr && appData.dsMonHoc.soMonHoc == 0);
+    assert(!XoaMonHoc(appData.dsMonHoc.root, appData.dsMonHoc.soMonHoc, "MH35", loi));
+    assert(loi == u8"Danh sách môn học đang rỗng.");
 
     std::filesystem::path fileMonHoc =
         std::filesystem::current_path() / "monhoc_test.txt";
@@ -113,12 +151,10 @@ int main() {
     DuLieuKiemThu duLieuTuFile;
     assert(NapDanhSachMonHoc(duLieuTuFile.dsMonHoc, duLieuTuFile.dsLopTinChi, duLieuTuFile.tenFileMonHoc, duLieuTuFile.phienBanDuLieu, fileMonHoc.string(), loi));
     assert(duLieuTuFile.dsMonHoc.soMonHoc == 1);
-    Monhoc monHocUnicode{"", "", 0, 0};
-    assert(TimThongTinMonHoc(duLieuTuFile.dsMonHoc.root, "CS102", monHocUnicode));
-    assert(monHocUnicode.TENMH == u8"Hệ điều hành");
-    int soLuongUnicode;
-    treeMH* danhSachUnicode = LayDanhSachMonHoc(duLieuTuFile.dsMonHoc.root, duLieuTuFile.dsMonHoc.soMonHoc, soLuongUnicode);
-    assert(soLuongUnicode == 1);
+    treeMH monHocUnicode = TimMonHoc(duLieuTuFile.dsMonHoc.root, "CS102");
+    assert(monHocUnicode != nullptr && monHocUnicode->mh.TENMH == u8"Hệ điều hành");
+    treeMH* danhSachUnicode = LayDanhSachMonHoc(duLieuTuFile.dsMonHoc.root, duLieuTuFile.dsMonHoc.soMonHoc);
+    assert(duLieuTuFile.dsMonHoc.soMonHoc == 1);
     assert(danhSachUnicode[0]->mh.TENMH == u8"Hệ điều hành");
     delete[] danhSachUnicode;
 
@@ -142,7 +178,8 @@ int main() {
     assert(CapNhatVaLuuMonHoc(duLieuTuFile.dsMonHoc, duLieuTuFile.tenFileMonHoc, duLieuTuFile.phienBanDuLieu, " cs102 ", {"CS102", " Cau  truc du lieu va giai thuat ", 4, 0}, daThayDoi, loi));
     assert(!daThayDoi && duLieuTuFile.phienBanDuLieu.monHoc == phienBanCu);
     assert(!CapNhatVaLuuMonHoc(duLieuTuFile.dsMonHoc, duLieuTuFile.tenFileMonHoc, duLieuTuFile.phienBanDuLieu, "CS102", {"CS102", "Mon tren RAM", 4, 0}, daThayDoi, loi));
-    assert(daThayDoi && duLieuTuFile.dsMonHoc.theoTen == nullptr && TimThongTinMonHoc(duLieuTuFile.dsMonHoc.root, "CS102", timThay) && timThay.TENMH == "Mon tren RAM");
+    timThay = TimMonHoc(duLieuTuFile.dsMonHoc.root, "CS102");
+    assert(daThayDoi && duLieuTuFile.dsMonHoc.theoTen == nullptr && timThay != nullptr && timThay->mh.TENMH == "Mon tren RAM");
     duLieuTuFile.tenFileMonHoc = fileMonHoc.string();
     assert(XoaVaLuuMonHoc(duLieuTuFile.dsMonHoc, duLieuTuFile.tenFileMonHoc, duLieuTuFile.phienBanDuLieu, "CS102", loi));
     assert(docNoiDungFile(fileMonHoc)
@@ -164,7 +201,7 @@ int main() {
     assert(duLieuTuFile.dsMonHoc.root->mh.MAMH == "CS110");
     assert(chieuCaoCay(duLieuTuFile.dsMonHoc.root) == 5);
     for (int i = 101; i <= 120; ++i) {
-        assert(TimThongTinMonHoc(duLieuTuFile.dsMonHoc.root, "CS" + std::to_string(i), timThay));
+        assert(TimMonHoc(duLieuTuFile.dsMonHoc.root, "CS" + std::to_string(i)) != nullptr);
     }
 
     assert(ThemVaLuuMonHoc(duLieuTuFile.dsMonHoc, duLieuTuFile.dsLopTinChi, duLieuTuFile.tenFileMonHoc, duLieuTuFile.phienBanDuLieu, Monhoc{"CS121", "Mon moi", 3, 0}, loi));
@@ -175,12 +212,12 @@ int main() {
     assert(NapDanhSachMonHoc(duLieuTuFile.dsMonHoc, duLieuTuFile.dsLopTinChi, duLieuTuFile.tenFileMonHoc, duLieuTuFile.phienBanDuLieu, fileMonHoc.string(), loi));
     assert(duLieuTuFile.dsMonHoc.soMonHoc == 20);
     assert(chieuCaoCay(duLieuTuFile.dsMonHoc.root) == 5);
-    assert(TimThongTinMonHoc(duLieuTuFile.dsMonHoc.root, "CS121", timThay));
-    assert(TimThongTinMonHoc(duLieuTuFile.dsMonHoc.root, "CS110", timThay));
-    assert(timThay.TENMH == "Mon da sua" && timThay.STCLT == 4);
+    assert(TimMonHoc(duLieuTuFile.dsMonHoc.root, "CS121") != nullptr);
+    timThay = TimMonHoc(duLieuTuFile.dsMonHoc.root, "CS110");
+    assert(timThay != nullptr && timThay->mh.TENMH == "Mon da sua" && timThay->mh.STCLT == 4);
     assert(TimMonHoc(duLieuTuFile.dsMonHoc.root, "CS110")->mh.soLopTinChi == 1);
     assert(!XoaMonHoc(duLieuTuFile.dsMonHoc.root, duLieuTuFile.dsMonHoc.soMonHoc, "CS110", loi));
-    assert(!TimThongTinMonHoc(duLieuTuFile.dsMonHoc.root, "CS105", timThay));
+    assert(TimMonHoc(duLieuTuFile.dsMonHoc.root, "CS105") == nullptr);
 
     // Vẫn hỗ trợ tệp không tăng dần, các mã cần chuẩn hóa và dòng trống.
     {
@@ -191,7 +228,7 @@ int main() {
     assert(duLieuTuFile.dsMonHoc.soMonHoc == 3);
     assert(duLieuTuFile.dsMonHoc.root->mh.MAMH == "CS102");
     assert(chieuCaoCay(duLieuTuFile.dsMonHoc.root) == 2);
-    assert(TimThongTinMonHoc(duLieuTuFile.dsMonHoc.root, "CS101", timThay));
+    assert(TimMonHoc(duLieuTuFile.dsMonHoc.root, "CS101") != nullptr);
 
     // Báo đúng dòng trùng đầu tiên theo thứ tự file, kể cả khi file chưa sắp xếp.
     {
@@ -216,6 +253,12 @@ int main() {
     }
     assert(NapDanhSachMonHoc(duLieuTuFile.dsMonHoc, duLieuTuFile.dsLopTinChi, duLieuTuFile.tenFileMonHoc, duLieuTuFile.phienBanDuLieu, fileMonHoc.string(), loi));
     assert(duLieuTuFile.dsMonHoc.root == nullptr && duLieuTuFile.dsMonHoc.soMonHoc == 0);
+
+    // Đường dẫn rỗng phải trả lỗi ghi file, kể cả khi đã thêm thành công trên RAM.
+    assert(!ThemVaLuuMonHoc(duLieuTuFile.dsMonHoc, duLieuTuFile.dsLopTinChi, "",
+                           duLieuTuFile.phienBanDuLieu, {"CS101", "Mon mot", 3, 0}, loi));
+    assert(loi == u8"Không thể mở tệp dữ liệu để ghi: ");
+    assert(TimMonHoc(duLieuTuFile.dsMonHoc.root, "CS101") != nullptr);
 
     std::filesystem::remove(fileMonHoc);
     return 0;

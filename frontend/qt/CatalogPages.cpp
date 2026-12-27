@@ -1,6 +1,5 @@
 #include "CatalogPages.h"
 #include "PageStyles.h"
-#include <memory>
 
 namespace {
 QString q(const std::string& str) { return QString::fromStdString(str); }
@@ -282,7 +281,7 @@ void CatalogPage::buildDetail(QWidget* view) {
             editor->closePanel(true);
         }
         detailCode_.clear();
-        if (kind_ == Student) refresh();
+        refresh();
     });
     detailTitle_ = label(kind_ == Student ? "Danh sách sinh viên" : "Danh sách sinh viên đăng ký", "sectionTitle");
     detailSubtitle_ = label({}, "rangeLabel");
@@ -426,7 +425,7 @@ int CatalogPage::resultCount(Entity entity) const {
 CatalogPage::Record CatalogPage::formatRecord(Entity entity, int index) const {
     switch (entity) {
     case Course: {
-        const Monhoc& item = subjectRows_[index];
+        const Monhoc& item = subjectRows_[index]->mh;
         const QString id = q(item.MAMH);
         return {id, {id, q(item.TENMH), n(item.STCLT), n(item.STCTH), n(item.tongTinChi())}, 5};
     }
@@ -436,13 +435,13 @@ CatalogPage::Record CatalogPage::formatRecord(Entity entity, int index) const {
         return {id, {id, q(item.TENLOP), n(item.soSinhVien)}, 3};
     }
     case Section: {
-        const Loptinchi& item = creditRows_[index];
+        const Loptinchi& item = *creditRows_[index];
         const QString id = n(item.MALOPTC);
         const QString tenMon = q(LayTenMonHoc(dsMonHoc_.root, item.MAMH));
         return {id, {id, q(item.MAMH), tenMon, q(item.NIENKHOA), n(item.HOCKY), n(item.NHOM), n(item.SOSVMIN), n(item.SOSVMAX)}, 8, item.HUYLOP};
     }
     case Person: {
-        const Sinhvien& item = studentRows_[index];
+        const Sinhvien& item = studentRows_[index]->sv;
         const QString id = q(item.MASV);
         return {id, {id, q(item.HO), q(item.TEN), q(item.PHAI), q(item.SODT)}, 5};
     }
@@ -516,6 +515,10 @@ void CatalogPage::render(bool detail) {
         int& selected = detail ? detailPage_ : page_;
         if (selected == current) return;
         selected = current;
+        if (kind_ == Student ? needsRefresh(detail ? Students : ClassList) : needsRefresh()) {
+            refresh();
+            return;
+        }
         render(detail);
     });
 }
@@ -526,19 +529,19 @@ void CatalogPage::openDetail(const QString& code) {
     detailSubmitted_.clear();
     detailSearch_->clear();
     if (kind_ == Student) {
-        Lop item;
-        if (!TimThongTinLop(dsLop_, code.toStdString(), item)) { detailCode_ = previousCode; return; }
+        Lop* lop = TimLop(dsLop_, code.toStdString());
+        if (lop == nullptr) { detailCode_ = previousCode; return; }
         detailTitle_->setText("Sinh viên lớp " + code);
-        detailSubtitle_->setText(q(item.TENLOP));
+        detailSubtitle_->setText(q(lop->TENLOP));
         QSignalBlocker blocker(detailSort_);
         detailSort_->setCurrentIndex(0);
         rebuild(true, true);
     } else {
-        Loptinchi item{};
-        if (!TimThongTinLopTinChi(dsLTC_, code.toInt(), item)) { detailCode_ = previousCode; return; }
+        Loptinchi* lop = TimLopTinChiTheoMa(dsLTC_, code.toInt());
+        if (lop == nullptr) { detailCode_ = previousCode; return; }
         if (!renderRegistrations()) { detailCode_ = previousCode; return; }
         detailSubtitle_->setText(QString("Lớp tín chỉ %1 • %2 • %3 • Học kỳ %4 • Nhóm %5")
-                                 .arg(code, q(item.MAMH), q(item.NIENKHOA)).arg(item.HOCKY).arg(item.NHOM));
+                                 .arg(code, q(lop->MAMH), q(lop->NIENKHOA)).arg(lop->HOCKY).arg(lop->NHOM));
     }
     stack_->setCurrentIndex(1);
 }
@@ -565,7 +568,11 @@ void CatalogPage::deleteRecord(Entity entity, const QString& id) {
     case Person: ok = XoaVaLuuSinhVien(dsLop_, dsLTC_, tenFileLopSinhVien_, phienBan_, id.toStdString(), error); break;
     }
     NotificationBanner* notice = entity == Person ? detailNotice_ : notice_;
-    if (!ok) { notice->message(q(error)); return; }
+    if (!ok) {
+        refresh();
+        notice->message(q(error));
+        return;
+    }
     notice->message("Đã xóa " + name + ".", NoticeKind::Success);
     refresh();
 }
@@ -588,25 +595,27 @@ void CatalogPage::cancelUnderfilled() {
     QHeaderView* header = table->horizontalHeader();
     header->setSectionResizeMode(QHeaderView::ResizeToContents);
     header->setSectionResizeMode(1, QHeaderView::Stretch);
-    std::unique_ptr<int[]> ids(new int[rows.size()]);
-    int soLop = 0;
+    int soLop = rows.size();
     for (int i = 0; i < rows.size(); ++i) {
         const Loptinchi& item = *rows[i];
         const QString code = q(item.MAMH);
-        Monhoc monHoc;
-        const QString name = TimThongTinMonHoc(dsMonHoc_.root, item.MAMH, monHoc) ? q(monHoc.TENMH) : QString();
+        treeMH monHoc = TimMonHoc(dsMonHoc_.root, ChuanHoaMa(item.MAMH));
+        const QString name = monHoc != nullptr ? q(monHoc->mh.TENMH) : QString();
         table->addRow({n(item.MALOPTC), name.isEmpty() ? code : code + " – " + name,
                        n(item.NHOM), n(item.soDangKyHieuLuc), n(item.SOSVMIN)});
-        ids[soLop++] = item.MALOPTC;
     }
-    GiaiPhongMangKetQua(rows);
     table->finishRows();
     if (confirm(this, "Hủy lớp tín chỉ thiếu sĩ số",
                 QString("Niên khóa %1, học kỳ %2 có %3 lớp thiếu sĩ số.").arg(year).arg(semester).arg(soLop),
-                QString("Hủy %1 lớp").arg(soLop), "Quay lại", QDialog::Rejected, table) != QDialog::Accepted)
+                QString("Hủy %1 lớp").arg(soLop), "Quay lại", QDialog::Rejected, table) != QDialog::Accepted) {
+        GiaiPhongMangKetQua(rows);
         return;
+    }
     std::string error;
-    if (!HuyVaLuuLopThieuSiSo(dsLTC_, tenFileLopTinChi_, phienBan_, year.toStdString(), semester, ids.get(), soLop, error)) {
+    bool ok = HuyVaLuuLopThieuSiSo(dsLTC_, tenFileLopTinChi_, phienBan_, rows, error);
+    GiaiPhongMangKetQua(rows);
+    if (!ok) {
+        refresh();
         notice_->message(q(error));
         return;
     }
@@ -795,6 +804,7 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
     auto complete = [this, form, editing, success](bool ok, bool daThayDoi,
                                                           const std::string& error, QWidget* duplicateField) {
         if (!ok) {
+            refresh();
             if (!editing && duplicateField && duplicateMessage(q(error))) {
                 form->error(duplicateField, q(error));
                 duplicateField->setFocus();
@@ -816,25 +826,28 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
     };
 
     if (entity == Course || entity == Class) {
-        Monhoc course{};
-        Lop group{};
-        if (editing && !(entity == Course ? TimThongTinMonHoc(dsMonHoc_.root, id.toStdString(), course)
-                                          : TimThongTinLop(dsLop_, id.toStdString(), group))) {
+        treeMH course = nullptr;
+        Lop* group = nullptr;
+        if (editing && entity == Course) course = TimMonHoc(dsMonHoc_.root, ChuanHoaMa(id.toStdString()));
+        if (editing && entity == Class) group = TimLop(dsLop_, id.toStdString());
+        if (editing && !(entity == Course ? course != nullptr : group != nullptr)) {
             delete form;
             notice_->message("Không tìm thấy " + item + " cần cập nhật.");
             return;
         }
         QLineEdit* code = editLine(entity == Course ? 10 : 15,
             entity == Course ? "Ví dụ: INT101" : "Ví dụ: D21CQCN01", id, editing);
-        QLineEdit* name = editLine(50, "Nhập tên " + item,
-            entity == Course ? q(course.TENMH) : q(group.TENLOP));
+        QString initialName;
+        if (group != nullptr) initialName = q(group->TENLOP);
+        if (course != nullptr) initialName = q(course->mh.TENMH);
+        QLineEdit* name = editLine(50, "Nhập tên " + item, initialName);
         form->addField("Mã " + item, code);
         form->addField("Tên " + item, name);
         QSpinBox* theory = nullptr;
         QSpinBox* practice = nullptr;
         if (entity == Course) {
-            theory = spin(1, 20, editing ? course.STCLT : 3);
-            practice = spin(0, 20, editing ? course.STCTH : 0);
+            theory = spin(1, 20, editing ? course->mh.STCLT : 3);
+            practice = spin(0, 20, editing ? course->mh.STCTH : 0);
             form->addField("Tín chỉ lý thuyết", theory, false);
             form->addField("Tín chỉ thực hành", practice, false);
         }
@@ -940,27 +953,27 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
                 }
             });
     } else {
-        Loptinchi old{};
-        if (editing && !TimThongTinLopTinChi(dsLTC_, id.toInt(), old)) {
+        Loptinchi* old = editing ? TimLopTinChiTheoMa(dsLTC_, id.toInt()) : nullptr;
+        if (editing && old == nullptr) {
             delete form;
             notice_->message("Không tìm thấy lớp tín chỉ cần cập nhật.");
             return;
         }
         QComboBox* course = new QComboBox;
-        MangKetQua<Monhoc> monHoc;
+        MangKetQua<treeMH> monHoc;
         LocMonHoc(dsMonHoc_, monHoc);
         for (int i = 0; i < monHoc.size(); ++i) {
-            const Monhoc& item = monHoc[i];
+            const Monhoc& item = monHoc[i]->mh;
             course->addItem(q(item.MAMH) + " - " + q(item.TENMH), q(item.MAMH));
         }
         GiaiPhongMangKetQua(monHoc);
         course->setPlaceholderText("Chọn mã môn học");
-        course->setCurrentIndex(editing ? course->findData(q(old.MAMH)) : -1);
-        QLineEdit* year = editLine(9, "Ví dụ: 2026-2027", q(old.NIENKHOA));
-        QSpinBox* semester = spin(1, 3, editing ? old.HOCKY : 1);
-        QSpinBox* group = spin(1, 999, editing ? old.NHOM : 1);
-        QSpinBox* minimum = spin(1, 999, editing ? old.SOSVMIN : 20);
-        QSpinBox* maximum = spin(1, 999, editing ? old.SOSVMAX : 50);
+        course->setCurrentIndex(editing ? course->findData(q(old->MAMH)) : -1);
+        QLineEdit* year = editLine(9, "Ví dụ: 2026-2027", editing ? q(old->NIENKHOA) : QString());
+        QSpinBox* semester = spin(1, 3, editing ? old->HOCKY : 1);
+        QSpinBox* group = spin(1, 999, editing ? old->NHOM : 1);
+        QSpinBox* minimum = spin(1, 999, editing ? old->SOSVMIN : 20);
+        QSpinBox* maximum = spin(1, 999, editing ? old->SOSVMAX : 50);
         form->addField("Mã môn học", course);
         form->addField("Niên khóa", year);
         form->addField("Học kỳ", semester, false);

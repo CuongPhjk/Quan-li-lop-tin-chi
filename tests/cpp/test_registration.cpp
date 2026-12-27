@@ -49,7 +49,7 @@ void TaoDuLieuCoBan(DuLieuKiemThu& duLieu, std::string& loi) {
         Loptinchi{0, "INT101", nienKhoa, 2, 1, 1, 2, false, nullptr},
         loi
     ));
-    assert(HuyLopTinChi(*TimLopTinChiTheoMa(duLieu.dsLopTinChi, 4), loi));
+    TimLopTinChiTheoMa(duLieu.dsLopTinChi, 4)->HUYLOP = true;
 }
 
 }  // namespace

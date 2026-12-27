@@ -134,12 +134,14 @@ void checkCatalogCrud(MainWindow& window, const QString& year) {
     findButton(page, "Lưu")->click();
     expectVisibleText(page, "Đã thêm lớp.");
     rowAction(page, 1, "LOPTEST", "Cập nhật lớp");
+    check(fieldAt(page, "Nhập tên lớp")->text() == "Lớp kiểm thử", "Existing class name missing in edit form");
     fieldAt(page, "Nhập tên lớp")->setText("Lớp mới");
     findButton(page, "Lưu")->click();
     expectVisibleText(page, "Đã cập nhật lớp.");
     int row = rowWithCode(page, 1, "LOPTEST");
     check(row >= 0 && table(page)->item(row, 2)->text() == "Lớp mới", "Class rename did not reach table");
     emit table(page)->cellDoubleClicked(row, 1);
+    expectVisibleText(page, "Lớp mới");
     findButton(page, "Thêm sinh viên")->click();
     fieldAt(page, "Ví dụ: N21DCCN001")->setText("SVTEST");
     fieldAt(page, "Họ và tên đệm")->setText("Trần");
@@ -190,6 +192,9 @@ void checkCatalogCrud(MainWindow& window, const QString& year) {
     check(row >= 0, "New credit class missing");
     const QString id = table(page)->item(row, 0)->text();
     rowAction(page, 0, id, "Cập nhật lớp tín chỉ");
+    check(fieldAt(page, "Ví dụ: 2026-2027")->text() == year, "Existing credit class year missing in edit form");
+    auto* editCourse = find<QComboBox>(page, [](auto* box) { return box->placeholderText() == "Chọn mã môn học"; });
+    check(editCourse->currentData().toString() == "ZT101", "Existing credit class subject missing in edit form");
     find<QSpinBox>(page, [](auto* box) { return box->value() == 50; })->setValue(51);
     findButton(page, "Lưu")->click();
     expectVisibleText(page, "Đã cập nhật lớp tín chỉ.");
@@ -267,6 +272,55 @@ int main(int argc, char** argv) {
         checkDashboardShortcuts(window);
         checkCatalogCrud(window, QString::fromUtf8(year));
         auto* view = navigate(window, "credit_class");
+
+        // Kết quả lọc giữ con trỏ lớp gốc cả khi chuyển trang.
+        int maDau = data->dsLopTinChi.maTiepTheo;
+        string errorLocLop;
+        for (int i = 0; i < 10; ++i) {
+            check(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root,
+                      data->tenFileLopTinChi, data->phienBanDuLieu,
+                      {0, "ZT101", year.toStdString(), 1, 20 + i, 1, 30}, errorLocLop),
+                  "Cannot add credit classes for pagination");
+        }
+        view->refresh();
+        check(table(view)->rowCount() == 12, "Credit class first page did not load");
+        QApplication::processEvents();
+        findButton(view, "2")->click();
+        check(table(view)->rowCount() == 2, "Credit class second page did not load");
+        QApplication::processEvents();
+        const QString maBiXoa = table(view)->item(0, 0)->text();
+        const string tepLopTinChi = data->tenFileLopTinChi;
+        data->tenFileLopTinChi = root.filePath("missing_directory/loptinchi.txt").toStdString();
+        dialogChoice(true);
+        rowAction(view, 0, maBiXoa, "Xóa lớp tín chỉ");
+        expectVisibleText(view, QString("Không thể mở tệp dữ liệu để ghi: ")
+                              + QString::fromStdString(data->tenFileLopTinChi));
+        check(!TimLopTinChiTheoMa(data->dsLopTinChi, maBiXoa.toInt())
+              && table(view)->rowCount() == 1 && rowWithCode(view, 0, maBiXoa) < 0,
+              "Failed file write left a deleted credit class in the cached table");
+
+        QApplication::processEvents();
+        // Nạp lại file thay thế các đối tượng lớp, rồi chuyển trang trước khi gọi refresh.
+        check(NapDanhSachLopTinChi(data->dsLopTinChi, data->dsMonHoc.root,
+                  data->tenFileLopTinChi, data->phienBanDuLieu, tepLopTinChi, errorLocLop),
+              "Cannot reload credit class fixture");
+        findButton(view, "1")->click();
+        check(table(view)->rowCount() == 12, "Reload did not refresh credit class first page");
+        QApplication::processEvents();
+        findButton(view, "2")->click();
+        check(table(view)->rowCount() == 2 && rowWithCode(view, 0, maBiXoa) >= 0,
+              "Reloaded class missing after pagination");
+
+        QApplication::processEvents();
+        for (int i = 0; i < 10; ++i) {
+            check(XoaVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root,
+                      data->tenFileLopTinChi, data->phienBanDuLieu, maDau + i, errorLocLop),
+                  "Cannot remove credit class fixture");
+        }
+        findButton(view, "1")->click();
+        check(table(view)->rowCount() == 4, "Credit class table retained deleted classes after pagination");
+        QApplication::processEvents();
+
         check(table(view)->item(0, 2) && table(view)->item(0, 2)->text() == "Lập trình",
               "Credit class table did not display the subject name");
         const int nextTerm = rowWithCode(view, 0, "3");
@@ -284,6 +338,25 @@ int main(int argc, char** argv) {
         view = navigate(window, "subject");
         check(subjectPageTwo.isValid() && table(view)->item(0, 1)->text() == "ZT111",
               "Returning to an unchanged subject page rebuilt the table");
+
+        const string tepMonHocGoc = data->tenFileMonHoc;
+        data->tenFileMonHoc = root.filePath("missing_directory/subjects.txt").toStdString();
+        dialogChoice(true);
+        rowAction(view, 1, "ZT113", "Xóa môn học");
+        expectVisibleText(view, QString("Không thể mở tệp dữ liệu để ghi: ")
+                              + QString::fromStdString(data->tenFileMonHoc));
+        check(!TimMonHoc(data->dsMonHoc.root, "ZT113") && table(view)->rowCount() == 2
+              && rowWithCode(view, 1, "ZT113") < 0, "Failed subject write retained a deleted node in the table");
+        QApplication::processEvents();
+        string subjectReloadError;
+        check(NapDanhSachMonHoc(data->dsMonHoc, data->dsLopTinChi, data->tenFileMonHoc,
+                  data->phienBanDuLieu, tepMonHocGoc, subjectReloadError), "Cannot reload subject fixture");
+        findButton(view, "1")->click();
+        QApplication::processEvents();
+        findButton(view, "2")->click();
+        check(table(view)->rowCount() == 3 && rowWithCode(view, 1, "ZT113") >= 0,
+              "Subject pagination did not refresh after reloading the tree");
+        QApplication::processEvents();
         findButton(view, "1")->click();
         check(table(view)->rowCount() == 12 && table(view)->item(0, 1)->text() == "INT101",
               "Returning to the first subject page failed");
@@ -326,6 +399,9 @@ int main(int argc, char** argv) {
         find<QPushButton>(view, [editCell](auto* item) {
             return editCell->isAncestorOf(item) && item->toolTip() == "Cập nhật môn học";
         })->click();
+        check(fieldAt(view, "Nhập tên môn học")->text() == "An toàn thông tin", "Existing subject name missing in edit form");
+        check(find<QSpinBox>(view, [](auto* box) { return box->value() == 3; }) != nullptr, "Theory credits missing in edit form");
+        find<QSpinBox>(view, [](auto* box) { return box->value() == 0; });
         fieldAt(view, "Nhập tên môn học")->setText("Xác suất");
         findButton(view, "Lưu")->click();
         check(table(view)->item(0, 1)->text() == "INT102", "Renaming a subject did not reorder the list");
@@ -390,7 +466,66 @@ int main(int argc, char** argv) {
         view->refresh();
         check(classTable->item(0, 3)->text() == "16", "Removing a student did not refresh the class size");
 
+        searchStudent->clear();
+        findButton(view, "Tìm kiếm")->click();
+        QApplication::processEvents();
+        findButton(view, "2")->click();
+        check(table(view)->rowCount() == 1 && table(view)->item(0, 1)->text() == "N26DCCN016",
+              "Student second page did not load before reload");
+        const string tepSinhVienGoc = data->tenFileLopSinhVien;
+        check(NapDanhSachLopSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu,
+                  tepSinhVienGoc, studentError), "Cannot reload student fixture");
+        QApplication::processEvents();
+        findButton(view, "1")->click();
+        QApplication::processEvents();
+        findButton(view, "2")->click();
+        check(table(view)->rowCount() == 1 && table(view)->item(0, 1)->text() == "N26DCCN016",
+              "Student pagination did not refresh after reloading linked lists");
+        QApplication::processEvents();
+        data->tenFileLopSinhVien = root.filePath("missing_directory/students.txt").toStdString();
+        dialogChoice(true);
+        rowAction(view, 1, "N26DCCN016", "Xóa sinh viên");
+        expectVisibleText(view, QString("Không thể mở tệp dữ liệu để ghi: ")
+                              + QString::fromStdString(data->tenFileLopSinhVien));
+        check(!TimSinhVienTheoMa(data->dsLop, "N26DCCN016") && table(view)->rowCount() == 15
+              && rowWithCode(view, 1, "N26DCCN016") < 0, "Failed student write retained a deleted node in the table");
+        check(NapDanhSachLopSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu,
+                  tepSinhVienGoc, studentError), "Cannot restore student fixture");
+        view->refresh();
+        QApplication::processEvents();
+        findButton(view, "2")->click();
+        check(table(view)->rowCount() == 1 && table(view)->item(0, 1)->text() == "N26DCCN016",
+              "Restored student missing from the table");
+
         view = navigate(window, "credit_class");
+        auto* underfilledYear = find<QComboBox>(view, [&](auto* box) {
+            return box->findData(QString::fromUtf8(previousYear)) > 0;
+        });
+        auto* underfilledSemester = find<QComboBox>(view, [](auto* box) {
+            return box->count() == 4 && box->itemText(3) == "3";
+        });
+        underfilledYear->setCurrentIndex(underfilledYear->findData(QString::fromUtf8(previousYear)));
+        underfilledSemester->setCurrentIndex(1);
+        bool previewSubjectFound = false;
+        QTimer::singleShot(0, [&] {
+            auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+            if (!dialog) return;
+            auto* preview = dialog->findChild<QTableWidget*>();
+            previewSubjectFound = preview && preview->item(0, 1) && preview->item(0, 1)->text() == "INT102 – Cơ sở dữ liệu";
+            dialog->reject();
+        });
+        findButton(view, "Hủy lớp thiếu sĩ số")->click();
+        check(previewSubjectFound, "Underfilled preview did not show the subject name");
+        Loptinchi* underfilledClass = TimLopTinChiTheoMa(data->dsLopTinChi, 4);
+        check(underfilledClass && !underfilledClass->HUYLOP, "Rejecting the preview cancelled a class");
+        int versionBeforeCancel = data->phienBanDuLieu.lopTinChi;
+        dialogChoice(true);
+        findButton(view, "Hủy lớp thiếu sĩ số")->click();
+        check(underfilledClass->HUYLOP && data->phienBanDuLieu.lopTinChi == versionBeforeCancel + 1,
+              "Confirming the preview did not cancel the selected class");
+        expectVisibleText(view, "Đã hủy 1 lớp tín chỉ thiếu sĩ số.");
+        underfilledYear->setCurrentIndex(0);
+        underfilledSemester->setCurrentIndex(0);
         QWidget* firstCreditActions = table(view)->cellWidget(0, table(view)->columnCount() - 1);
         dialogChoice(true);
         find<QPushButton>(view, [firstCreditActions](auto* item) {
@@ -399,6 +534,7 @@ int main(int argc, char** argv) {
         expectVisibleText(view, "Không thể xóa lớp tín chỉ đã có dữ liệu đăng ký.");
         emit table(view)->cellDoubleClicked(0, 0);
         check(table(view)->rowCount() == 2, "Credit class detail did not load");
+        expectVisibleText(view, QString("Lớp tín chỉ 1 • INT101 • %1 • Học kỳ 1 • Nhóm 1").arg(QString::fromUtf8(year)));
         check(table(view)->item(0, 1)->text() == "Nguyễn Văn An" && table(view)->item(0, 2)->text() == "Đang đăng ký",
               "Credit class detail did not display the student's name and registration status");
         check(table(view)->item(1, 2)->text() == "Đã hủy", "Cancelled registration label changed");
@@ -538,6 +674,7 @@ int main(int argc, char** argv) {
         grade->setText("9.5");
         bool printAskedToSave = false;
         bool printedSavedGrade = false;
+        bool printedSubjectName = false;
         QTimer::singleShot(0, [&] {
             auto* prompt = qobject_cast<QDialog*>(QApplication::activeModalWidget());
             if (!prompt) return;
@@ -551,12 +688,16 @@ int main(int argc, char** argv) {
                 if (!report) return;
                 auto* rows = report->findChild<QTableWidget*>();
                 printedSavedGrade = rows && rows->item(0, 4) && rows->item(0, 4)->text() == "8.5";
+                for (auto* title : report->findChildren<QLabel*>()) {
+                    if (title->text() == "Bảng điểm môn học – Lập trình") printedSubjectName = true;
+                }
                 report->accept();
             });
             prompt->done(2);
         });
         findButton(view, "In bảng điểm")->click();
         check(printAskedToSave && printedSavedGrade, "Printing must prompt and use the saved grade after discard");
+        check(printedSubjectName, "Printed report did not display the subject name");
 
         grade = qobject_cast<QLineEdit*>(table(view)->cellWidget(0, 4));
         check(grade && grade->text() == "8.5", "Discarding a draft must restore the saved grade");

@@ -485,8 +485,8 @@ void ScorePage::printScores() {
     report.setWindowTitle("Bảng điểm môn học");
     report.resize(720, 500);
     QVBoxLayout* layout = new QVBoxLayout(&report);
-    Monhoc monHoc;
-    const QString name = TimThongTinMonHoc(dsMonHoc_, selection.subject.toStdString(), monHoc) ? q(monHoc.TENMH) : selection.subject;
+    treeMH monHoc = TimMonHoc(dsMonHoc_, ChuanHoaMa(selection.subject.toStdString()));
+    const QString name = monHoc != nullptr ? q(monHoc->mh.TENMH) : selection.subject;
     QLabel* title = label("Bảng điểm môn học – " + name, "sectionTitle");
     title->setTextFormat(Qt::PlainText);
     title->setWordWrap(true);

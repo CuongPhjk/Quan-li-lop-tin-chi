@@ -6,6 +6,12 @@
 
 int main() {
     auto data = std::make_unique<DuLieuKiemThu>();
+    const auto fileLopSinhVien = std::filesystem::current_path() / "test_score_students.txt";
+    data->tenFileLopSinhVien = fileLopSinhVien.string();
+    const auto fileMonHoc = std::filesystem::current_path() / "test_score_subjects.txt";
+    data->tenFileMonHoc = fileMonHoc.string();
+    const auto fileLopTinChiBanDau = std::filesystem::current_path() / "test_score_sections.txt";
+    data->tenFileLopTinChi = fileLopTinChiBanDau.string();
     string error;
     bool daThayDoi;
     int viTriDangKy;
@@ -161,7 +167,7 @@ int main() {
     assert(TimDangKy(data->dsLopTinChi, 3, "SV3", viTriDangKy)->dk.DIEM == -1.0F);
     assert(TimDangKy(data->dsLopTinChi, 3, "SV1", viTriDangKy)->dk.DIEM == 0.0F);
     assert(SuaBanNhapDiem(data->dsLopTinChi.banNhap, 0, "9", error));
-    assert(HuyLopTinChi(*third, error));
+    third->HUYLOP = true;
     assert(LayBangDiemIn(data->dsLopTinChi, "2026-2027", 1, "MH2", 1, soDongIn, error) == nullptr);
     assert(soDongIn == 0 && !error.empty());
     assert(!LuuDiem(data->dsLopTinChi, data->tenFileLopTinChi, data->phienBanDuLieu, error));
@@ -285,5 +291,8 @@ int main() {
     GiaiPhongBaoCaoDiem(reportMoi);
     GiaiPhongBaoCaoDiem(reportHuy);
     GiaiPhongBaoCaoDiem(reportAfterFailure);
+    assert(std::filesystem::remove(fileLopSinhVien));
+    assert(std::filesystem::remove(fileMonHoc));
+    assert(std::filesystem::remove(fileLopTinChiBanDau));
     return 0;
 }

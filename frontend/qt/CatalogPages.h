@@ -52,10 +52,10 @@ private:
     QHBoxLayout *pager_, *detailPager_ = nullptr;
     NotificationBanner *notice_, *detailNotice_ = nullptr;
     QTimer searchError_;
-    MangKetQua<Monhoc> subjectRows_;
-    MangKetQua<Loptinchi> creditRows_;
+    MangKetQua<treeMH> subjectRows_;
+    MangKetQua<Loptinchi*> creditRows_;
     MangKetQua<Lop> classRows_;
-    MangKetQua<Sinhvien> studentRows_;
+    MangKetQua<PTRSV> studentRows_;
     QString submitted_, detailSubmitted_, detailCode_;
     int page_ = 1, detailPage_ = 1;
 };

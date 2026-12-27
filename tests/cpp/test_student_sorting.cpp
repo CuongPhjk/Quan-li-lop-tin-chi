@@ -1,10 +1,13 @@
 #include "DuLieuKiemThu.h"
 #include <cassert>
+#include <filesystem>
 #include <memory>
 #include "../../backend/src/KhaiBao.h"
 
 int main() {
     auto data = std::make_unique<DuLieuKiemThu>();
+    const auto fileLopSinhVien = std::filesystem::current_path() / "test_student_sorting_students.txt";
+    data->tenFileLopSinhVien = fileLopSinhVien.string();
     string error;
     bool daThayDoi;
     assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, Lop{"L1", "Lop mot"}, error));
@@ -25,19 +28,19 @@ int main() {
     assert(byName[0]->sv.MASV == "SV3" && byName[1]->sv.MASV == "SV2");
     delete[] byName;
     assert(LaySinhVienTheoMa(data->dsLop, "L1", count) == sorted);
-    MangKetQua<Sinhvien> theoTen;
+    MangKetQua<PTRSV> theoTen;
     LocSinhVien(data->dsLop, " l1 ", "", THU_TU_MAC_DINH, theoTen);
-    assert(theoTen.size() == 3 && theoTen[0].MASV == "SV3"
-        && theoTen[1].MASV == "SV2" && theoTen[2].MASV == "SV1");
-    MangKetQua<Sinhvien> locTheoTen;
+    assert(theoTen.size() == 3 && theoTen[0] == originalHead && theoTen[0]->sv.MASV == "SV3"
+        && theoTen[1]->sv.MASV == "SV2" && theoTen[2]->sv.MASV == "SV1");
+    MangKetQua<PTRSV> locTheoTen;
     LocSinhVien(data->dsLop, "L1", " lE bInH ", THU_TU_MAC_DINH, locTheoTen);
-    assert(locTheoTen.size() == 1 && locTheoTen[0].MASV == "SV2");
-    MangKetQua<Sinhvien> locTheoMa;
+    assert(locTheoTen.size() == 1 && locTheoTen[0]->sv.MASV == "SV2");
+    MangKetQua<PTRSV> locTheoMa;
     LocSinhVien(data->dsLop, "L1", "sv1", THU_TU_MAC_DINH, locTheoMa);
-    assert(locTheoMa.size() == 1 && locTheoMa[0].MASV == "SV1");
+    assert(locTheoMa.size() == 1 && locTheoMa[0] == sorted[0] && locTheoMa[0]->sv.MASV == "SV1");
     assert(LaySinhVienTheoMa(data->dsLop, "L1", count) == sorted);
     assert(data->dsLop.nodes[0].dssv == originalHead && originalHead->next == originalNext);
-    MangKetQua<Sinhvien> ketQuaSinhVien;
+    MangKetQua<PTRSV> ketQuaSinhVien;
     LocSinhVien(data->dsLop, "L2", "", THU_TU_MAC_DINH, ketQuaSinhVien);
     assert(ketQuaSinhVien.empty());
     LocSinhVien(data->dsLop, "missing", "", THU_TU_MAC_DINH, ketQuaSinhVien);
@@ -64,12 +67,17 @@ int main() {
     sorted = LaySinhVienTheoMa(data->dsLop, "L1", count);
     assert(count == 3 && sorted[0]->sv.MASV == "SV1" && sorted[1]->sv.MASV == "SV3" && sorted[2]->sv.MASV == "SV4");
     assert(LaySinhVienTheoMa(data->dsLop, "L2", count) == nullptr && count == 0);
+    assert(data->dsLop.dsTheoMa == sorted && data->dsLop.soLuongTheoMa == 3 && data->dsLop.maLopDangGiu == "L1");
+    assert(LaySinhVienTheoMa(data->dsLop, "missing", count) == nullptr && count == 0);
+    assert(LaySinhVienTheoMa(data->dsLop, "L1", count) == sorted && count == 3);
     assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L2", Sinhvien{"ONLY", "Le", "An", "Nam", "0901234567"}, error));
     sorted = LaySinhVienTheoMa(data->dsLop, "L2", count);
     assert(count == 1 && sorted[0]->sv.MASV == "ONLY");
     assert(LaySinhVienTheoMa(data->dsLop, "missing", count) == nullptr && count == 0);
+    assert(LaySinhVienTheoMa(data->dsLop, "L2", count) == sorted && count == 1);
     sorted = LaySinhVienTheoMa(data->dsLop, "L1", count);
     data->clear();
+    data->tenFileLopSinhVien = fileLopSinhVien.string();
     assert(LaySinhVienTheoMa(data->dsLop, "L1", count) == nullptr && count == 0);
     assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, Lop{"L1", "New class"}, error));
     for (int i = 30; i >= 0; --i) {
@@ -87,5 +95,6 @@ int main() {
     GiaiPhongMangKetQua(locTheoTen);
     GiaiPhongMangKetQua(locTheoMa);
     GiaiPhongMangKetQua(ketQuaSinhVien);
+    assert(std::filesystem::remove(fileLopSinhVien));
     return 0;
 }

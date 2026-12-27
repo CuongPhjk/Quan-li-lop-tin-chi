@@ -19,8 +19,10 @@ int main() {
     ));
     assert(duLieu.dsLop.nodes[0].MALOP == "D22CQCN01");
     assert(duLieu.dsLop.nodes[1].MALOP == "D21CQCN01");
+    assert(TimViTriLop(duLieu.dsLop, " d21cqcn01 ") == 1);
+    assert(TimViTriLop(duLieu.dsLop, "LOPKHONGCO") == -1);
     assert(!ThemLop(
-        duLieu.dsLop, Lop{"D21CQCN01", "Trung ma", nullptr}, loi
+        duLieu.dsLop, Lop{" d21cqcn01 ", "Trung ma", nullptr}, loi
     ));
 
     assert(ThemSinhVien(
@@ -85,11 +87,13 @@ int main() {
     assert(duLieuFile.dsLop.n == 0);
     {
         std::ofstream tep(fileSinhVien, std::ios::trunc);
-        tep << "D21CQCN01|Cong nghe thong tin\n"
+        tep << " d21cqcn01 |  Cong   nghe thong tin \n"
             << u8"N21DCCN002|Trần Thị|Bình|Nữ|0987654321\n#\n";
     }
     assert(NapDanhSachLopSinhVien(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, fileSinhVien.string(), loi));
     assert(duLieuFile.dsLop.n == 1);
+    assert(duLieuFile.dsLop.nodes[0].MALOP == "D21CQCN01");
+    assert(duLieuFile.dsLop.nodes[0].TENLOP == "Cong nghe thong tin");
     assert(duLieuFile.dsLop.soLuongTraCuu == 1);
     assert(duLieuFile.dsLop.soLuongTraCuu == 1 && duLieuFile.dsLop.sucChuaTraCuu == 1);
     assert(duLieuFile.dsLop.dsTraCuu[0].node == duLieuFile.dsLop.nodes[0].dssv);
@@ -106,6 +110,10 @@ int main() {
     delete[] mangSinhVien;
     assert(duLieuFile.dsLop.soLuongTraCuu == 2 && duLieuFile.dsLop.sucChuaTraCuu == 2);
     assert(duLieuFile.dsLop.dsTraCuu[0].node->sv.MASV == "N21DCCN001");
+    // Đọc lại file vừa ghi: giữ thứ tự tên do thao tác thêm sinh viên tạo ra.
+    assert(NapDanhSachLopSinhVien(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, fileSinhVien.string(), loi));
+    assert(duLieuFile.dsLop.nodes[0].dssv->sv.TEN == "An");
+    assert(duLieuFile.dsLop.nodes[0].dssv->next->sv.TEN == u8"Bình");
     assert(XoaVaLuuSinhVien(duLieuFile.dsLop, duLieuFile.dsLopTinChi, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, "N21DCCN001", loi));
     assert(duLieuFile.dsLop.soLuongTraCuu == 1 && duLieuFile.dsLop.sucChuaTraCuu == 2);
 
@@ -137,7 +145,7 @@ int main() {
     assert(duLieu.dsLop.soLuongTraCuu == 2);
     assert(duLieu.dsLop.dsTraCuu[0].node->sv.MASV == "N21DCCN001");
 
-    // Đọc lại dữ liệu nhiều lớp, mã không theo thứ tự trong file.
+    // File sửa ngoài chương trình: giữ thứ tự các dòng, mảng tra cứu vẫn tăng theo mã.
     {
         std::ofstream tep(fileSinhVien, std::ios::trunc);
         tep << "L2|Lop hai\nSV03|Le|An|Nam|0901234567\n#\n"
@@ -149,7 +157,9 @@ int main() {
     assert(duLieuFile.dsLop.dsTraCuu[0].node->sv.MASV == "SV01");
     assert(duLieuFile.dsLop.dsTraCuu[0].viTriLop == 1);
     assert(duLieuFile.dsLop.dsTraCuu[2].node->sv.MASV == "SV03");
-    assert(duLieuFile.dsLop.nodes[1].dssv->sv.MASV == "SV02");
+    assert(duLieuFile.dsLop.nodes[1].dssv->sv.MASV == "SV01");
+    assert(duLieuFile.dsLop.nodes[1].dssv->next->sv.MASV == "SV02");
+    assert(duLieuFile.dsLop.nodes[1].dssv->next->next == nullptr);
     {
         std::ofstream tep(fileSinhVien, std::ios::trunc);
         tep << "L1|Lop mot\nSV01|Le|An|Nam|0901234567\n#\n"
@@ -173,15 +183,15 @@ int main() {
     assert(loi == u8"Lỗi tại dòng 4: Mã sinh viên đã tồn tại trong toàn trường.");
     assert(duLieuFile.dsLop.n == 0 && duLieuFile.dsLop.dsTraCuu == nullptr);
 
-    // Danh sách trống, lớp đầu đã đúng tên, lớp sau cần sắp lại và nối đúng next.
+    // Lớp trống và các lớp có thứ tự tên sẵn; đọc nối cuối, kể cả khi trùng họ tên.
     {
         std::ofstream tep(fileSinhVien, std::ios::trunc);
         tep << "L0|Lop rong\n#\n"
             << "L1|Lop mot\nSV06|Le|An|Nam|0901234567\n"
             << "SV05|Le|Binh|Nam|0901234567\n#\n"
-            << "L2|Lop hai\nSV03|Le|Dung|Nam|0901234567\n"
+            << "L2|Lop hai\nSV01|Le|An|Nam|0901234567\n"
             << "SV02|Le|An|Nam|0901234567\n"
-            << "SV01|Le|An|Nam|0901234567\n#\n";
+            << "SV03|Le|Dung|Nam|0901234567\n#\n";
     }
     assert(NapDanhSachLopSinhVien(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, fileSinhVien.string(), loi));
     assert(duLieuFile.dsLop.soLuongTraCuu == 5 && duLieuFile.dsLop.n == 3);
@@ -192,6 +202,14 @@ int main() {
     assert(dau->next->next->sv.MASV == "SV03" && dau->next->next->next == nullptr);
     assert(TimSinhVienToanTruong(duLieuFile.dsLop, "SV01", viTriLop) == dau);
     assert(viTriLop == 2 && duLieuFile.dsLop.nodes[2].soSinhVien == 3);
+
+    // Đường dẫn rỗng phải báo lỗi khi có thao tác cần ghi file.
+    assert(CapNhatVaLuuLop(duLieuFile.dsLop, "", duLieuFile.phienBanDuLieu, "L0", "Lop rong", daThayDoi, loi));
+    assert(!daThayDoi);
+    assert(!CapNhatVaLuuLop(duLieuFile.dsLop, "", duLieuFile.phienBanDuLieu, "L0", "Lop rong moi", daThayDoi, loi));
+    assert(daThayDoi && loi == u8"Không thể mở tệp dữ liệu để ghi: ");
+    assert(!XoaVaLuuLop(duLieuFile.dsLop, "", duLieuFile.phienBanDuLieu, "L0", loi));
+    assert(loi == u8"Không thể mở tệp dữ liệu để ghi: ");
 
     std::filesystem::remove(fileSinhVien);
     std::filesystem::remove("lop_test_temp.txt");

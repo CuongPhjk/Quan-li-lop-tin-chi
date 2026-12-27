@@ -3,117 +3,9 @@
 #include <cstdlib>
 #include <sstream>
 
-namespace {
-
-int TimViTriMonHoc(treeMH danhSach[], int soLuong, const string& maMon) {
-    int trai = 0;
-    int phai = soLuong - 1;
-    while (trai <= phai) {
-        int giua = trai + (phai - trai) / 2;
-        string& ma = danhSach[giua]->mh.MAMH;
-        if (ma == maMon) return giua;
-        if (ma < maMon) {
-            trai = giua + 1;
-        } else {
-            phai = giua - 1;
-        }
-    }
-    return -1;
-}
-
-}
-
-void GiaiPhongBaoCaoDiem(BaoCaoDiemLop& baoCao) {
-    for (int i = 0; i < baoCao.cotDiem.size(); ++i) {
-        GiaiPhongMangKetQua(baoCao.cotDiem[i].diem);
-    }
-    GiaiPhongMangKetQua(baoCao.cotDiem);
-    GiaiPhongMangKetQua(baoCao.sinhVien);
-}
-
-void GomDiem(DS_LTC& dsLTC, treeMH dsMonHoc, int soMonHoc, PTRSV sinhVien[], int soSinhVien,
-             string& loi, BaoCaoDiemLop& baoCao) {
-    GiaiPhongBaoCaoDiem(baoCao);
-    if (soSinhVien == 0) return;
-    baoCao.sinhVien.phanTu = new BaoCaoDiemLop::Dong[soSinhVien];
-    for (int i = 0; i < soSinhVien; ++i) {
-        Sinhvien& sv = sinhVien[i]->sv;
-        baoCao.sinhVien[baoCao.sinhVien.soLuong++] = {sv.MASV, sv.HO, sv.TEN};
-    }
-
-    int soMon;
-    treeMH* monHoc = LayDanhSachMonHoc(dsMonHoc, soMonHoc, soMon);
-    int* cotTheoMon = new int[soMon];
-    for (int i = 0; i < soMon; ++i) cotTheoMon[i] = -1;
-    int soCotToiDa = soMon < dsLTC.n ? soMon : dsLTC.n;
-    if (soCotToiDa > 0) baoCao.cotDiem.phanTu = new BaoCaoDiemLop::Cot[soCotToiDa];
-    int* cotTheoLop = new int[dsLTC.n];
-    for (int i = 0; i < dsLTC.n; ++i) cotTheoLop[i] = -1;
-
-    for (int dong = 0; dong < soSinhVien; ++dong) {
-        string& maSV = sinhVien[dong]->sv.MASV;
-        int viTriDau = TimViTriDangKyDauTien(dsLTC, maSV);
-        if (viTriDau < 0) continue;
-
-        double tongDiem = 0;
-        int tongTinChi = 0;
-        for (int i = viTriDau; i < dsLTC.soLuongTraCuu
-             && dsLTC.dsTraCuu[i].node->dk.MASV == maSV; ++i) {
-            TraCuuDangKy& muc = dsLTC.dsTraCuu[i];
-            DangKy& dk = muc.node->dk;
-            Loptinchi& lopTC = *muc.lopTinChi;
-            if (lopTC.HUYLOP || dk.HUYDK || !DiemHopLe(dk.DIEM)) continue;
-
-            int& cot = cotTheoLop[muc.viTriLopTinChi];
-            if (cot < 0) {
-                int viTriMon = TimViTriMonHoc(monHoc, soMon, lopTC.MAMH);
-                if (viTriMon < 0) {
-                    loi = "Không tìm thấy thông tin môn học " + lopTC.MAMH + ".";
-                    GiaiPhongBaoCaoDiem(baoCao);
-                    delete[] cotTheoLop;
-                    delete[] cotTheoMon;
-                    delete[] monHoc;
-                    return;
-                }
-                cot = cotTheoMon[viTriMon];
-                if (cot < 0) {
-                    cot = baoCao.cotDiem.soLuong++;
-                    cotTheoMon[viTriMon] = cot;
-                    BaoCaoDiemLop::Cot& cotMoi = baoCao.cotDiem[cot];
-                    cotMoi.maMon = lopTC.MAMH;
-                    cotMoi.tinChi = monHoc[viTriMon]->mh.tongTinChi();
-                    cotMoi.diem.phanTu = new float[soSinhVien];
-                    for (int hang = 0; hang < soSinhVien; ++hang) {
-                        cotMoi.diem[cotMoi.diem.soLuong++] = -1.0F;
-                    }
-                }
-            }
-
-            BaoCaoDiemLop::Cot& cotDiem = baoCao.cotDiem[cot];
-            float& diemCaoNhat = cotDiem.diem[dong];
-            if (dk.DIEM <= diemCaoNhat) continue;
-
-            double diemMoi = dk.DIEM;
-
-            if (diemCaoNhat < 0) {
-                // Lần đầu có điểm hợp lệ của môn này.
-                tongDiem += diemMoi * cotDiem.tinChi;
-                tongTinChi += cotDiem.tinChi;
-            } else {
-                // Học cải thiện: chỉ cộng phần điểm tăng thêm.
-                tongDiem += (diemMoi - diemCaoNhat) * cotDiem.tinChi;
-            }
-            diemCaoNhat = dk.DIEM;
-        }
-        if (tongTinChi > 0) {
-            baoCao.sinhVien[dong].diemTrungBinh = tongDiem / tongTinChi;
-        }
-    }
-
-    delete[] cotTheoLop;
-    delete[] cotTheoMon;
-    delete[] monHoc;
-}
+// ==========================================
+// HỖ TRỢ NHẬP ĐIỂM VÀ QUẢN LÝ BẢN NHÁP
+// ==========================================
 
 namespace {
 
@@ -152,6 +44,19 @@ void BoBanNhapDiem(BanNhapDiem& banNhap) {
     banNhap.hocKyDangMo = 0;
     banNhap.nhomDangMo = 0;
 }
+
+bool CoDiemChuaLuu(const BanNhapDiem& banNhap) {
+    return banNhap.soDongDaSua > 0;
+}
+
+static bool DongDiemDaSua(const BanNhapDiem& banNhap, int viTri) {
+    float diem;
+    return !DocDiemNhap(banNhap.diemDangNhap[viTri], diem) || diem != banNhap.bangDiem[viTri]->dk.DIEM;
+}
+
+// ==========================================
+// TẢI BẢNG ĐIỂM, HIỆU CHỈNH VÀ LƯU ĐIỂM
+// ==========================================
 
 const PTRDK* TaiBangDiem(DS_LTC& dsLTC, string nienKhoa, int hocKy, string maMH,
     int nhom, int& soLuong, string& loi) {
@@ -195,11 +100,6 @@ const PTRDK* TaiBangDiem(DS_LTC& dsLTC, string nienKhoa, int hocKy, string maMH,
     return banNhap.bangDiem;
 }
 
-static bool DongDiemDaSua(const BanNhapDiem& banNhap, int viTri) {
-    float diem;
-    return !DocDiemNhap(banNhap.diemDangNhap[viTri], diem) || diem != banNhap.bangDiem[viTri]->dk.DIEM;
-}
-
 bool SuaBanNhapDiem(BanNhapDiem& banNhap, int viTri, string diemNhap, string& loi) {
     loi.clear();
     if (viTri < 0 || viTri >= banNhap.soDong) {
@@ -229,10 +129,6 @@ bool SuaBanNhapDiem(BanNhapDiem& banNhap, int viTri, string diemNhap, string& lo
         --banNhap.soDongDaSua;
     }
     return true;
-}
-
-bool CoDiemChuaLuu(const BanNhapDiem& banNhap) {
-    return banNhap.soDongDaSua > 0;
 }
 
 bool LuuDiem(DS_LTC& dsLTC, const string& tenFileLopTinChi,
@@ -287,6 +183,10 @@ bool LuuDiem(DS_LTC& dsLTC, const string& tenFileLopTinChi,
     return true;
 }
 
+// ==========================================
+// LẤY THÔNG TIN VÀ IN BẢNG ĐIỂM MÔN HỌC
+// ==========================================
+
 void LayHoTenBangDiem(DS_LOP& dsLop, const string& maSV, string& ho, string& ten) {
     PTRSV sinhVien = TimSinhVienTheoMa(dsLop, maSV);
     ho = sinhVien ? sinhVien->sv.HO : "";
@@ -310,6 +210,121 @@ const PTRDK* LayBangDiemIn(DS_LTC& dsLTC, string nienKhoa, int hocKy, string maM
         }
     }
     return soLuong > 0 ? danhSach : nullptr;
+}
+
+// ==========================================
+// GOM ĐIỂM VÀ LẬP BÁO CÁO ĐIỂM THEO LỚP HÀNH CHÍNH
+// ==========================================
+
+namespace {
+
+int TimViTriMonHoc(treeMH danhSach[], int soLuong, const string& maMon) {
+    int trai = 0;
+    int phai = soLuong - 1;
+    while (trai <= phai) {
+        int giua = trai + (phai - trai) / 2;
+        string& ma = danhSach[giua]->mh.MAMH;
+        if (ma == maMon) return giua;
+        if (ma < maMon) {
+            trai = giua + 1;
+        } else {
+            phai = giua - 1;
+        }
+    }
+    return -1;
+}
+
+}
+
+void GiaiPhongBaoCaoDiem(BaoCaoDiemLop& baoCao) {
+    for (int i = 0; i < baoCao.cotDiem.size(); ++i) {
+        GiaiPhongMangKetQua(baoCao.cotDiem[i].diem);
+    }
+    GiaiPhongMangKetQua(baoCao.cotDiem);
+    GiaiPhongMangKetQua(baoCao.sinhVien);
+}
+
+void GomDiem(DS_LTC& dsLTC, treeMH dsMonHoc, int soMonHoc, PTRSV sinhVien[], int soSinhVien,
+             string& loi, BaoCaoDiemLop& baoCao) {
+    GiaiPhongBaoCaoDiem(baoCao);
+    if (soSinhVien == 0) return;
+    baoCao.sinhVien.phanTu = new BaoCaoDiemLop::Dong[soSinhVien];
+    for (int i = 0; i < soSinhVien; ++i) {
+        Sinhvien& sv = sinhVien[i]->sv;
+        baoCao.sinhVien[baoCao.sinhVien.soLuong++] = {sv.MASV, sv.HO, sv.TEN};
+    }
+
+    treeMH* monHoc = LayDanhSachMonHoc(dsMonHoc, soMonHoc);
+    int* cotTheoMon = new int[soMonHoc];
+    for (int i = 0; i < soMonHoc; ++i) cotTheoMon[i] = -1;
+    int soCotToiDa = soMonHoc < dsLTC.n ? soMonHoc : dsLTC.n;
+    if (soCotToiDa > 0) baoCao.cotDiem.phanTu = new BaoCaoDiemLop::Cot[soCotToiDa];
+    int* cotTheoLop = new int[dsLTC.n];
+    for (int i = 0; i < dsLTC.n; ++i) cotTheoLop[i] = -1;
+
+    for (int dong = 0; dong < soSinhVien; ++dong) {
+        string& maSV = sinhVien[dong]->sv.MASV;
+        int viTriDau = TimViTriDangKyDauTien(dsLTC, maSV);
+        if (viTriDau < 0) continue;
+
+        double tongDiem = 0;
+        int tongTinChi = 0;
+        for (int i = viTriDau; i < dsLTC.soLuongTraCuu
+             && dsLTC.dsTraCuu[i].node->dk.MASV == maSV; ++i) {
+            TraCuuDangKy& muc = dsLTC.dsTraCuu[i];
+            DangKy& dk = muc.node->dk;
+            Loptinchi& lopTC = *muc.lopTinChi;
+            if (lopTC.HUYLOP || dk.HUYDK || !DiemHopLe(dk.DIEM)) continue;
+
+            int& cot = cotTheoLop[muc.viTriLopTinChi];
+            if (cot < 0) {
+                int viTriMon = TimViTriMonHoc(monHoc, soMonHoc, lopTC.MAMH);
+                if (viTriMon < 0) {
+                    loi = "Không tìm thấy thông tin môn học " + lopTC.MAMH + ".";
+                    GiaiPhongBaoCaoDiem(baoCao);
+                    delete[] cotTheoLop;
+                    delete[] cotTheoMon;
+                    delete[] monHoc;
+                    return;
+                }
+                cot = cotTheoMon[viTriMon];
+                if (cot < 0) {
+                    cot = baoCao.cotDiem.soLuong++;
+                    cotTheoMon[viTriMon] = cot;
+                    BaoCaoDiemLop::Cot& cotMoi = baoCao.cotDiem[cot];
+                    cotMoi.maMon = lopTC.MAMH;
+                    cotMoi.tinChi = monHoc[viTriMon]->mh.tongTinChi();
+                    cotMoi.diem.phanTu = new float[soSinhVien];
+                    for (int hang = 0; hang < soSinhVien; ++hang) {
+                        cotMoi.diem[cotMoi.diem.soLuong++] = -1.0F;
+                    }
+                }
+            }
+
+            BaoCaoDiemLop::Cot& cotDiem = baoCao.cotDiem[cot];
+            float& diemCaoNhat = cotDiem.diem[dong];
+            if (dk.DIEM <= diemCaoNhat) continue;
+
+            double diemMoi = dk.DIEM;
+
+            if (diemCaoNhat < 0) {
+                // Lần đầu có điểm hợp lệ của môn này.
+                tongDiem += diemMoi * cotDiem.tinChi;
+                tongTinChi += cotDiem.tinChi;
+            } else {
+                // Học cải thiện: chỉ cộng phần điểm tăng thêm.
+                tongDiem += (diemMoi - diemCaoNhat) * cotDiem.tinChi;
+            }
+            diemCaoNhat = dk.DIEM;
+        }
+        if (tongTinChi > 0) {
+            baoCao.sinhVien[dong].diemTrungBinh = tongDiem / tongTinChi;
+        }
+    }
+
+    delete[] cotTheoLop;
+    delete[] cotTheoMon;
+    delete[] monHoc;
 }
 
 void LapBaoCaoDiem(DS_LOP& dsLop, DS_LTC& dsLTC, treeMH dsMonHoc, int soMonHoc, string maLop,

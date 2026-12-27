@@ -7,7 +7,7 @@
 namespace {
 
 // ==========================================
-// VIETNAMESE COMPARISON TABLES & FUNCTIONS
+// BẢNG TRA VÀ HÀM BỔ TRỢ XỬ LÝ TIẾNG VIỆT
 // ==========================================
 
 const int SO_CHU = 33;
@@ -164,7 +164,9 @@ string ChuyenKieuChu(const string& chuoi, bool hoa) {
     return ketQua;
 }
 
-constexpr int THANG_BAT_DAU_NIEN_KHOA = 8;
+// ==========================================
+// HỖ TRỢ XỬ LÝ KHOẢNG TRẮNG
+// ==========================================
 
 bool LaKhoangTrangAscii(unsigned char kyTu) {
     return kyTu == ' '
@@ -174,6 +176,12 @@ bool LaKhoangTrangAscii(unsigned char kyTu) {
         || kyTu == '\f'
         || kyTu == '\v';
 }
+
+// ==========================================
+// HỖ TRỢ XỬ LÝ NIÊN KHÓA
+// ==========================================
+
+constexpr int THANG_BAT_DAU_NIEN_KHOA = 8;
 
 bool TachNienKhoa(
     const string& nienKhoa,
@@ -216,7 +224,7 @@ int LayNamBatDauNienKhoaHienTai() {
 }  // namespace
 
 // ==========================================
-// STRING PROCESSING
+// CHUẨN HÓA, SO SÁNH VÀ TÌM KIẾM CHUỖI
 // ==========================================
 
 string XoaKhoangTrangDauCuoi(const string& chuoi) {
@@ -263,10 +271,6 @@ string ChuyenThanhChuThuong(const string& chuoi) {
     return ChuyenKieuChu(chuoi, false);
 }
 
-bool ChuaTuKhoa(const string& noiDung, const string& tuKhoa) {
-    return tuKhoa.empty() || ChuyenThanhChuThuong(noiDung).find(tuKhoa) != string::npos;
-}
-
 string ChuanHoaMa(const string& ma) {
     return ChuyenThanhChuHoa(XoaKhoangTrangDauCuoi(ma));
 }
@@ -291,36 +295,28 @@ string ChuanHoaHoTen(const string& hoTen) {
     return ketQua;
 }
 
-bool ChuyenSangSoNguyen(const string& chuoi, int& ketQua) {
-    istringstream duLieu(chuoi);
-    int so;
-    char kyTuDu;
-    if (!(duLieu >> so) || (duLieu >> kyTuDu)) return false;
-    ketQua = so;
-    return true;
-}
-
-int TachChuoiDemCot(
-    const string& chuoi, char kyTuPhanCach, string dsKetQua[], int sucChua
-) {
-    if (dsKetQua == nullptr || sucChua <= 0) return -1;
-
-    int soCot = 0;
-    size_t viTriBatDau = 0;
-    for (size_t i = 0; i <= chuoi.size(); ++i) {
-        if (i < chuoi.size() && chuoi[i] != kyTuPhanCach) continue;
-        if (soCot >= sucChua) return -1;
-        dsKetQua[soCot++].assign(chuoi, viTriBatDau, i - viTriBatDau);
-        viTriBatDau = i + 1;
+int SoSanhKhongPhanBietHoaThuong(const string& chuoi1, const string& chuoi2) {
+    size_t i = 0, j = 0;
+    int soSanhDau = 0;
+    while (i < chuoi1.size() && j < chuoi2.size()) {
+        int dau1, dau2;
+        unsigned int chu1 = DocTrongSoChu(chuoi1, i, dau1);
+        unsigned int chu2 = DocTrongSoChu(chuoi2, j, dau2);
+        if (chu1 != chu2) return chu1 < chu2 ? -1 : 1;
+        if (soSanhDau == 0 && dau1 != dau2) soSanhDau = dau1 < dau2 ? -1 : 1;
     }
-    return soCot;
+    if (i < chuoi1.size()) return 1;
+    if (j < chuoi2.size()) return -1;
+    return soSanhDau;
 }
 
-bool TachChuoi(
-    const string& chuoi, char kyTuPhanCach, string dsKetQua[], int soPhanTu
-) {
-    return soPhanTu > 0 && TachChuoiDemCot(chuoi, kyTuPhanCach, dsKetQua, soPhanTu) == soPhanTu;
+bool ChuaTuKhoa(const string& noiDung, const string& tuKhoa) {
+    return tuKhoa.empty() || ChuyenThanhChuThuong(noiDung).find(tuKhoa) != string::npos;
 }
+
+// ==========================================
+// KIỂM TRA VÀ ĐẾM KÝ TỰ UTF-8
+// ==========================================
 
 bool LaChuoiUtf8HopLe(const string& chuoi) {
     const unsigned char* duLieu = reinterpret_cast<const unsigned char*>(chuoi.data());
@@ -386,24 +382,43 @@ std::size_t DemSoKyTuUtf8(const string& chuoi) {
     return soKyTu;
 }
 
-int SoSanhKhongPhanBietHoaThuong(const string& chuoi1, const string& chuoi2) {
-    size_t i = 0, j = 0;
-    int soSanhDau = 0;
-    while (i < chuoi1.size() && j < chuoi2.size()) {
-        int dau1, dau2;
-        unsigned int chu1 = DocTrongSoChu(chuoi1, i, dau1);
-        unsigned int chu2 = DocTrongSoChu(chuoi2, j, dau2);
-        if (chu1 != chu2) return chu1 < chu2 ? -1 : 1;
-        // Alphabet order has priority over tone differences throughout the string.
-        if (soSanhDau == 0 && dau1 != dau2) soSanhDau = dau1 < dau2 ? -1 : 1;
+// ==========================================
+// CHUYỂN ĐỔI VÀ TÁCH DỮ LIỆU
+// ==========================================
+
+bool ChuyenSangSoNguyen(const string& chuoi, int& ketQua) {
+    istringstream duLieu(chuoi);
+    int so;
+    char kyTuDu;
+    if (!(duLieu >> so) || (duLieu >> kyTuDu)) return false;
+    ketQua = so;
+    return true;
+}
+
+int TachChuoiDemCot(
+    const string& chuoi, char kyTuPhanCach, string dsKetQua[], int sucChua
+) {
+    if (dsKetQua == nullptr || sucChua <= 0) return -1;
+
+    int soCot = 0;
+    size_t viTriBatDau = 0;
+    for (size_t i = 0; i <= chuoi.size(); ++i) {
+        if (i < chuoi.size() && chuoi[i] != kyTuPhanCach) continue;
+        if (soCot >= sucChua) return -1;
+        dsKetQua[soCot++].assign(chuoi, viTriBatDau, i - viTriBatDau);
+        viTriBatDau = i + 1;
     }
-    if (i < chuoi1.size()) return 1;
-    if (j < chuoi2.size()) return -1;
-    return soSanhDau;
+    return soCot;
+}
+
+bool TachChuoi(
+    const string& chuoi, char kyTuPhanCach, string dsKetQua[], int soPhanTu
+) {
+    return soPhanTu > 0 && TachChuoiDemCot(chuoi, kyTuPhanCach, dsKetQua, soPhanTu) == soPhanTu;
 }
 
 // ==========================================
-// DATA VALIDATION
+// KIỂM TRA ĐỊNH DẠNG MÃ, LỚP VÀ SINH VIÊN
 // ==========================================
 
 bool MaHopLe(string ma, int doDaiToiDa, bool daChuanHoa) {
@@ -424,6 +439,16 @@ bool MaHopLe(string ma, int doDaiToiDa, bool daChuanHoa) {
     return true;
 }
 
+bool TenLopHopLe(const string& tenLop, string& loi) {
+    if (tenLop.empty()
+        || DemSoKyTuUtf8(tenLop) > 50
+        || tenLop.find('|') != string::npos) {
+        loi = "Tên lớp không hợp lệ, tối đa 50 ký tự và không chứa |.";
+        return false;
+    }
+    return true;
+}
+
 bool MaSinhVienHopLe(string maSV, bool daChuanHoa) {
     if (!daChuanHoa) maSV = ChuanHoaMa(maSV);
     if (maSV.empty() || maSV.size() > 15) {
@@ -435,16 +460,6 @@ bool MaSinhVienHopLe(string maSV, bool daChuanHoa) {
               || (kyTu >= '0' && kyTu <= '9'))) {
             return false;
         }
-    }
-    return true;
-}
-
-bool TenLopHopLe(const string& tenLop, string& loi) {
-    if (tenLop.empty()
-        || DemSoKyTuUtf8(tenLop) > 50
-        || tenLop.find('|') != string::npos) {
-        loi = "Tên lớp không hợp lệ, tối đa 50 ký tự và không chứa |.";
-        return false;
     }
     return true;
 }
@@ -467,6 +482,10 @@ bool PhaiHopLe(string phai, bool daChuanHoa) {
     if (!daChuanHoa) phai = ChuanHoaHoTen(phai);
     return phai == "Nam" || phai == u8"Nữ";
 }
+
+// ==========================================
+// XỬ LÝ NIÊN KHÓA VÀ KIỂM TRA LỚP TÍN CHỈ
+// ==========================================
 
 bool NienKhoaHopLe(const string& nienKhoa) {
     int namBatDau = 0;
@@ -492,7 +511,10 @@ bool SiSoHopLe(int soSVMin, int soSVMax) {
     return soSVMin > 0 && soSVMin <= soSVMax;
 }
 
+// ==========================================
+// KIỂM TRA ĐIỂM
+// ==========================================
+
 bool DiemHopLe(float diem) {
     return diem >= 0.0F && diem <= 10.0F;
 }
-

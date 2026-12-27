@@ -1,6 +1,10 @@
 #include "../KhaiBao.h"
 #include "../utils/MergeSort.h"
 
+// ==========================================
+// MẢNG TRA CỨU VÀ TÌM KIẾM ĐĂNG KÝ
+// ==========================================
+
 bool DangKyDungTruoc(const TraCuuDangKy& a, const TraCuuDangKy& b) {
     if (a.node->dk.MASV != b.node->dk.MASV)
         return a.node->dk.MASV < b.node->dk.MASV;
@@ -29,6 +33,25 @@ void ChuanBiMangTraCuuDangKy(DS_LTC& dsLTC) {
     dsLTC.daTaoTraCuu = true;
 }
 
+void MoRongMangTraCuuDangKy(DS_LTC& dsLTC) {
+    if (dsLTC.soLuongTraCuu < dsLTC.sucChuaTraCuu) return;
+    int sucChua = dsLTC.sucChuaTraCuu == 0 ? 1 : dsLTC.sucChuaTraCuu * 2;
+    TraCuuDangKy* mangMoi = new TraCuuDangKy[sucChua];
+    for (int i = 0; i < dsLTC.soLuongTraCuu; ++i)
+        mangMoi[i] = dsLTC.dsTraCuu[i];
+    delete[] dsLTC.dsTraCuu;
+    dsLTC.dsTraCuu = mangMoi;
+    dsLTC.sucChuaTraCuu = sucChua;
+}
+
+void GiaiPhongMangTraCuuDangKy(DS_LTC& dsLTC) {
+    delete[] dsLTC.dsTraCuu;
+    dsLTC.dsTraCuu = nullptr;
+    dsLTC.soLuongTraCuu = 0;
+    dsLTC.sucChuaTraCuu = 0;
+    dsLTC.daTaoTraCuu = false;
+}
+
 int TimViTriChenDangKy(DS_LTC& dsLTC, const string& maSV, int maLopTC) {
     int trai = 0;
     int phai = dsLTC.soLuongTraCuu;
@@ -54,17 +77,6 @@ int TimViTriDangKyDauTien(DS_LTC& dsLTC, const string& maSV) {
     return -1;
 }
 
-void MoRongMangTraCuuDangKy(DS_LTC& dsLTC) {
-    if (dsLTC.soLuongTraCuu < dsLTC.sucChuaTraCuu) return;
-    int sucChua = dsLTC.sucChuaTraCuu == 0 ? 1 : dsLTC.sucChuaTraCuu * 2;
-    TraCuuDangKy* mangMoi = new TraCuuDangKy[sucChua];
-    for (int i = 0; i < dsLTC.soLuongTraCuu; ++i)
-        mangMoi[i] = dsLTC.dsTraCuu[i];
-    delete[] dsLTC.dsTraCuu;
-    dsLTC.dsTraCuu = mangMoi;
-    dsLTC.sucChuaTraCuu = sucChua;
-}
-
 PTRDK TimDangKy(DS_LTC& dsLTC, int maLopTC, const string& maSV, int& viTriChen) {
     ChuanBiMangTraCuuDangKy(dsLTC);
     viTriChen = TimViTriChenDangKy(dsLTC, maSV, maLopTC);
@@ -74,6 +86,10 @@ PTRDK TimDangKy(DS_LTC& dsLTC, int maLopTC, const string& maSV, int& viTriChen) 
             return muc.node;
     }
     return nullptr;
+}
+
+bool SinhVienDaDangKy(DS_LTC& dsLTC, string maSV) {
+    return TimViTriDangKyDauTien(dsLTC, ChuanHoaMa(maSV)) >= 0;
 }
 
 bool SinhVienDaDangKyMonTrongHocKy(
@@ -99,10 +115,9 @@ bool SinhVienDaDangKyMonTrongHocKy(
     return false;
 }
 
-bool LopTinChiConCho(const Loptinchi& lopTinChi) {
-    return !lopTinChi.HUYLOP
-        && lopTinChi.soDangKyHieuLuc < lopTinChi.SOSVMAX;
-}
+// ==========================================
+// ĐĂNG KÝ VÀ HỦY ĐĂNG KÝ
+// ==========================================
 
 bool DangKyLopTinChi(
     DS_LTC& dsLTC,
@@ -193,6 +208,10 @@ bool HuyDangKy(
     return true;
 }
 
+// ==========================================
+// CẬP NHẬT VÀ LƯU FILE ĐĂNG KÝ
+// ==========================================
+
 static bool LuuDanhSachDangKy(DS_LTC& dsLTC, const string& tenFileLopTinChi, PhienBanDuLieu& phienBan,
     string& loi) {
     ++phienBan.dangKy;
@@ -215,6 +234,29 @@ bool HuyDangKyVaLuu(DS_LTC& dsLTC, const string& tenFileLopTinChi, PhienBanDuLie
     if (!HuyDangKy(dsLTC, maLopTC, maSV, loi)) return false;
     return LuuDanhSachDangKy(dsLTC, tenFileLopTinChi, phienBan, loi);
 }
+
+// ==========================================
+// HỖ TRỢ MẢNG DANH SÁCH SINH VIÊN ĐĂNG KÝ
+// ==========================================
+
+void GiaiPhongMangSinhVienDangKy(DS_LTC& dsLTC) {
+    delete[] dsLTC.mangSinhVienDangKy;
+    dsLTC.mangSinhVienDangKy = nullptr;
+    dsLTC.sucChuaSinhVienDangKy = 0;
+}
+
+PTRDK* ChuanBiMangSinhVienDangKy(DS_LTC& dsLTC, int sucChua) {
+    if (sucChua > dsLTC.sucChuaSinhVienDangKy) {
+        GiaiPhongMangSinhVienDangKy(dsLTC);
+        dsLTC.mangSinhVienDangKy = new PTRDK[sucChua];
+        dsLTC.sucChuaSinhVienDangKy = sucChua;
+    }
+    return dsLTC.mangSinhVienDangKy;
+}
+
+// ==========================================
+// LẤY DANH SÁCH VÀ THÔNG TIN ĐĂNG KÝ
+// ==========================================
 
 void LayLopDangKy(DS_LTC& dsLTC, string maSV, const string& nienKhoa, int hocKy,
     MangKetQua<Loptinchi*>& lopDangMo, MangKetQua<Loptinchi*>& lopDaDangKy) {
@@ -243,21 +285,6 @@ void LayLopDangKy(DS_LTC& dsLTC, string maSV, const string& nienKhoa, int hocKy,
             lopDaDangKy[lopDaDangKy.soLuong++] = lop;
         }
     }
-}
-
-void GiaiPhongMangSinhVienDangKy(DS_LTC& dsLTC) {
-    delete[] dsLTC.mangSinhVienDangKy;
-    dsLTC.mangSinhVienDangKy = nullptr;
-    dsLTC.sucChuaSinhVienDangKy = 0;
-}
-
-PTRDK* ChuanBiMangSinhVienDangKy(DS_LTC& dsLTC, int sucChua) {
-    if (sucChua > dsLTC.sucChuaSinhVienDangKy) {
-        GiaiPhongMangSinhVienDangKy(dsLTC);
-        dsLTC.mangSinhVienDangKy = new PTRDK[sucChua];
-        dsLTC.sucChuaSinhVienDangKy = sucChua;
-    }
-    return dsLTC.mangSinhVienDangKy;
 }
 
 const PTRDK* LaySinhVienDangKy(DS_LTC& dsLTC, DS_LOP& dsLop, int maLop, string tuKhoa,
@@ -305,13 +332,9 @@ string TrangThaiSinhVienDangKy(const DangKy& dangKy, bool lopDaHuy, bool& conHie
     return "Đang đăng ký";
 }
 
-void GiaiPhongMangTraCuuDangKy(DS_LTC& dsLTC) {
-    delete[] dsLTC.dsTraCuu;
-    dsLTC.dsTraCuu = nullptr;
-    dsLTC.soLuongTraCuu = 0;
-    dsLTC.sucChuaTraCuu = 0;
-    dsLTC.daTaoTraCuu = false;
-}
+// ==========================================
+// GIẢI PHÓNG DANH SÁCH ĐĂNG KÝ
+// ==========================================
 
 void GiaiPhongDanhSachDangKy(DS_LTC& dsLTC, Loptinchi& lop) {
     if (dsLTC.banNhap.maLopDangMo == lop.MALOPTC) BoBanNhapDiem(dsLTC.banNhap);

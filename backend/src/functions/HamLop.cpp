@@ -1,8 +1,11 @@
 #include "../KhaiBao.h"
 
+// ==========================================
+// TÌM KIẾM LỚP HÀNH CHÍNH
+// ==========================================
 
-int TimViTriLopDaChuanHoa(DS_LOP& dsLop, const string& maCanTim) {
-
+int TimViTriLop(DS_LOP& dsLop, string maLop) {
+    string maCanTim = ChuanHoaMa(maLop);
     for (int i = 0; i < dsLop.n; ++i) {
         if (dsLop.nodes[i].MALOP == maCanTim) {
             return i;
@@ -11,16 +14,16 @@ int TimViTriLopDaChuanHoa(DS_LOP& dsLop, const string& maCanTim) {
     return -1;
 }
 
-int TimViTriLop(DS_LOP& dsLop, string maLop) {
-    return TimViTriLopDaChuanHoa(dsLop, ChuanHoaMa(maLop));
-}
-
 Lop* TimLop(DS_LOP& dsLop, string maLop) {
     int viTri = TimViTriLop(dsLop, maLop);
     return viTri < 0 ? nullptr : &dsLop.nodes[viTri];
 }
 
-bool ThemLopDaChuanHoa(DS_LOP& dsLop, Lop lop, string& loi) {
+// ==========================================
+// THÊM, XÓA, HIỆU CHỈNH LỚP
+// ==========================================
+
+bool ThemLop(DS_LOP& dsLop, Lop lop, string& loi) {
     loi.clear();
 
     if (dsLop.n >= MAXLOP) {
@@ -28,44 +31,20 @@ bool ThemLopDaChuanHoa(DS_LOP& dsLop, Lop lop, string& loi) {
         return false;
     }
 
-    lop.dssv = nullptr;
-    lop.soSinhVien = 0;
+    lop.MALOP = ChuanHoaMa(lop.MALOP);
+    lop.TENLOP = XoaKhoangTrangThua(lop.TENLOP);
 
-    if (TimViTriLopDaChuanHoa(dsLop, lop.MALOP) >= 0) {
+    if (TimViTriLop(dsLop, lop.MALOP) >= 0) {
         loi = "Mã lớp đã tồn tại.";
         return false;
     }
 
+    lop.dssv = nullptr;
+    lop.soSinhVien = 0;
+
     dsLop.nodes[dsLop.n] = lop;
     ++dsLop.n;
 
-    return true;
-}
-
-bool ThemLop(DS_LOP& dsLop, Lop lop, string& loi) {
-    lop.MALOP = ChuanHoaMa(lop.MALOP);
-    lop.TENLOP = XoaKhoangTrangThua(lop.TENLOP);
-    return ThemLopDaChuanHoa(dsLop, lop, loi);
-}
-
-bool HieuChinhLop(
-    DS_LOP& dsLop,
-    string maLop,
-    string tenLopMoi,
-    bool& daThayDoi,
-    string& loi
-) {
-    loi.clear();
-    daThayDoi = false;
-    Lop* lop = TimLop(dsLop, maLop);
-    if (lop == nullptr) {
-        loi = "Không tìm thấy lớp.";
-        return false;
-    }
-    string tenDaChuanHoa = XoaKhoangTrangThua(tenLopMoi);
-    if (lop->TENLOP == tenDaChuanHoa) return true;
-    lop->TENLOP = tenDaChuanHoa;
-    daThayDoi = true;
     return true;
 }
 
@@ -91,6 +70,84 @@ bool XoaLop(DS_LOP& dsLop, string maLop, string& loi) {
     }
     return true;
 }
+
+bool HieuChinhLop(
+    DS_LOP& dsLop,
+    string maLop,
+    string tenLopMoi,
+    bool& daThayDoi,
+    string& loi
+) {
+    loi.clear();
+    daThayDoi = false;
+    Lop* lop = TimLop(dsLop, maLop);
+    if (lop == nullptr) {
+        loi = "Không tìm thấy lớp.";
+        return false;
+    }
+    string tenDaChuanHoa = XoaKhoangTrangThua(tenLopMoi);
+    if (lop->TENLOP == tenDaChuanHoa) return true;
+    lop->TENLOP = tenDaChuanHoa;
+    daThayDoi = true;
+    return true;
+}
+
+// ==========================================
+// NẠP DỮ LIỆU VÀ CẬP NHẬT FILE
+// ==========================================
+
+bool NapDanhSachLopSinhVien(DS_LOP& dsLop, string& tenFileLopSinhVien, PhienBanDuLieu& phienBan,
+    string tenFile, string& loi) {
+    ++phienBan.danhSachLop;
+    ++phienBan.lopSinhVien;
+    if (!DocDanhSachLopSinhVien(tenFile, dsLop, loi)) {
+        return false;
+    }
+    tenFileLopSinhVien = tenFile;
+    return true;
+}
+
+bool ThemVaLuuLop(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan, Lop lop,
+    string& loi) {
+    if (!ThemLop(dsLop, lop, loi)) return false;
+    ++phienBan.danhSachLop;
+    return GhiDanhSachLopSinhVien(tenFileLopSinhVien, dsLop, loi);
+}
+
+bool XoaVaLuuLop(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan,
+    string maLop, string& loi) {
+    if (!XoaLop(dsLop, maLop, loi)) return false;
+    ++phienBan.danhSachLop;
+    return GhiDanhSachLopSinhVien(tenFileLopSinhVien, dsLop, loi);
+}
+
+bool CapNhatVaLuuLop(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan,
+    string maLop, string tenLopMoi, bool& daThayDoi, string& loi) {
+    if (!HieuChinhLop(dsLop, maLop, tenLopMoi, daThayDoi, loi)) return false;
+    if (!daThayDoi) return true;
+    ++phienBan.danhSachLop;
+    return GhiDanhSachLopSinhVien(tenFileLopSinhVien, dsLop, loi);
+}
+
+// ==========================================
+// LỌC DANH SÁCH LỚP
+// ==========================================
+
+void LocLop(const DS_LOP& dsLop, MangKetQua<Lop>& ketQua, string tuKhoa) {
+    GiaiPhongMangKetQua(ketQua);
+    tuKhoa = ChuyenThanhChuThuong(XoaKhoangTrangDauCuoi(tuKhoa));
+    if (dsLop.n > 0) ketQua.phanTu = new Lop[dsLop.n];
+    for (int i = 0; i < dsLop.n; ++i) {
+        const Lop& lop = dsLop.nodes[i];
+        if (ChuaTuKhoa(lop.MALOP, tuKhoa) || ChuaTuKhoa(lop.TENLOP, tuKhoa)) {
+            ketQua[ketQua.soLuong++] = {lop.MALOP, lop.TENLOP, nullptr, lop.soSinhVien};
+        }
+    }
+}
+
+// ==========================================
+// GIẢI PHÓNG DANH SÁCH LỚP
+// ==========================================
 
 void GiaiPhongDanhSachLop(DS_LOP& dsLop) {
     GiaiPhongThuTuSinhVien(dsLop);

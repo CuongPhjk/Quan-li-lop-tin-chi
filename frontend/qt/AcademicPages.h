@@ -45,6 +45,8 @@ public:
     string& tenFileLopTinChi);
     void refresh() override;
     bool confirmLeave(bool closeDraft = false);
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
 private:
     struct Filter { QString year; int semester; QString subject; int group; bool valid() const; };
     Filter filter() const;
@@ -52,6 +54,9 @@ private:
     void loadSelected();
     void load(Filter filter, bool notifyEmpty);
     void printScores();
+    bool commitScoreEditor(QLineEdit* entry);
+    bool commitScoreEditors();
+    bool hasPendingScoreEdits() const;
     bool save();
     DS_LOP& dsLop_;
     DS_LTC& dsLTC_;

@@ -2,6 +2,7 @@
 #include <cassert>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <memory>
 #include <string>
 
@@ -52,6 +53,27 @@ void TaoDuLieuCoBan(DuLieuKiemThu& duLieu, std::string& loi) {
     TimLopTinChiTheoMa(duLieu.dsLopTinChi, 4)->HUYLOP = true;
 }
 
+struct DongLopMongDoi {
+    int maLopTC;
+    bool daDangKy;
+};
+
+void KiemTraDanhSachLopDangKy(DS_LTC& dsLTC, string maSV, int hocKy,
+    std::initializer_list<DongLopMongDoi> danhSach) {
+    const string nienKhoa = NienKhoaHienTai();
+    int viTriLop = 0;
+    int viTriDangKy = BatDauDuyetLopDangKy(dsLTC, maSV);
+    bool daDangKy;
+    for (const DongLopMongDoi& mongDoi : danhSach) {
+        const Loptinchi* lop = LayDongLopDangKyTiepTheo(
+            dsLTC, maSV, nienKhoa, hocKy, viTriLop, viTriDangKy, daDangKy);
+        assert(lop == TimLopTinChiTheoMa(dsLTC, mongDoi.maLopTC) && lop != nullptr);
+        assert(daDangKy == mongDoi.daDangKy);
+    }
+    assert(LayDongLopDangKyTiepTheo(dsLTC, maSV, nienKhoa, hocKy,
+                                   viTriLop, viTriDangKy, daDangKy) == nullptr);
+}
+
 }  // namespace
 
 int main() {
@@ -77,9 +99,11 @@ int main() {
     assert(!DangKyLopTinChi(
         duLieu.dsLopTinChi, duLieu.dsLop, 1, "N21DCCN001", loi
     ));
+    assert(loi == "Sinh viên đã đăng ký lớp tín chỉ này.");
     assert(!DangKyLopTinChi(
         duLieu.dsLopTinChi, duLieu.dsLop, 2, "N21DCCN001", loi
     ));
+    assert(loi == "Sinh viên đã đăng ký môn học này trong cùng học kỳ.");
     assert(DangKyLopTinChi(
         duLieu.dsLopTinChi, duLieu.dsLop, 3, "N21DCCN001", loi
     ));
@@ -91,11 +115,11 @@ int main() {
     ));
 
     assert(lopMot->soDangKyHieuLuc == 2);
-    assert(HuyDangKy(duLieu.dsLopTinChi, 1, "N21DCCN001", loi));
-    assert(lopMot->soDangKyHieuLuc == 1);
-    assert(!HuyDangKy(duLieu.dsLopTinChi, 1, "N21DCCN001", loi));
-    assert(lopMot->soDangKyHieuLuc == 1);
+    // Tạo dữ liệu đăng ký đã hủy để kiểm tra khả năng đọc và đăng ký lại.
     int viTriDangKy;
+    TimDangKy(duLieu.dsLopTinChi, 1, "N21DCCN001", viTriDangKy)->dk.HUYDK = true;
+    --lopMot->soDangKyHieuLuc;
+    assert(lopMot->soDangKyHieuLuc == 1);
     assert(TimDangKy(duLieu.dsLopTinChi, 1, "N21DCCN001", viTriDangKy)->dk.HUYDK);
     assert(lopMot->soDangKy == 2);
     assert(TimDangKy(duLieu.dsLopTinChi, 2, "N21DCCN001", viTriDangKy) == nullptr);
@@ -113,26 +137,36 @@ int main() {
         assert(dsLTC.dsTraCuu[i].lopTinChi->MALOPTC == i + 1);
     }
     assert(dsLTC.dsTraCuu[3].node == lopMot->dssvdk);
+    // Không khôi phục đăng ký đã hủy nếu sinh viên đang học cùng môn ở nhóm khác.
+    assert(!DangKyLopTinChi(dsLTC, duLieu.dsLop, 1, "N21DCCN001", loi));
+    assert(loi == "Sinh viên đã đăng ký môn học này trong cùng học kỳ.");
+    assert(lopMot->soDangKyHieuLuc == 1 && dsLTC.soLuongTraCuu == 4);
+    assert(TimDangKy(dsLTC, 1, "N21DCCN001", viTriDangKy)->dk.HUYDK);
 
-    MangKetQua<Loptinchi*> lopDangMo, lopDaDangKy;
-    LayLopDangKy(duLieu.dsLopTinChi, "n21dccn001", NienKhoaHienTai(), 1, lopDangMo, lopDaDangKy);
-    assert(lopDangMo.size() == 3 && lopDaDangKy.size() == 2);
-    assert(lopDaDangKy[0] == lopDangMo[1] && lopDaDangKy[1] == lopDangMo[2]);
-    LayLopDangKy(duLieu.dsLopTinChi, "N21DCCN002", NienKhoaHienTai(), 1, lopDangMo, lopDaDangKy);
-    assert(lopDangMo.size() == 3 && lopDaDangKy.size() == 1 && lopDaDangKy[0] == lopDangMo[0]);
-    LayLopDangKy(duLieu.dsLopTinChi, "KHONGTONTAI", NienKhoaHienTai(), 1, lopDangMo, lopDaDangKy);
-    assert(lopDangMo.size() == 3 && lopDaDangKy.empty());
+    KiemTraDanhSachLopDangKy(dsLTC, "n21dccn001", 1, {{1, false}, {2, true}, {3, true}});
+    KiemTraDanhSachLopDangKy(dsLTC, "N21DCCN002", 1, {{1, true}, {2, false}, {3, false}});
+    KiemTraDanhSachLopDangKy(dsLTC, "KHONGTONTAI", 1, {{1, false}, {2, false}, {3, false}});
+    KiemTraDanhSachLopDangKy(dsLTC, "N21DCCN001", 2, {});
+    assert(dsLTC.dsTraCuu == mangCu);
 
-    int soDongDangKy, tongSoDangKy;
-    bool lopDaHuy;
-    const PTRDK* danhSach = LaySinhVienDangKy(duLieu.dsLopTinChi, duLieu.dsLop, 1, "",
-                                            soDongDangKy, tongSoDangKy, lopDaHuy, loi);
-    assert(loi.empty() && soDongDangKy == 2 && tongSoDangKy == 2 && !lopDaHuy);
-    assert(danhSach[0]->dk.MASV == "N21DCCN002");
-    bool conHieuLuc;
-    assert(TrangThaiSinhVienDangKy(danhSach[0]->dk, lopDaHuy, conHieuLuc) == "Đang đăng ký" && conHieuLuc);
-    assert(danhSach[1]->dk.MASV == "N21DCCN001");
-    assert(TrangThaiSinhVienDangKy(danhSach[1]->dk, lopDaHuy, conHieuLuc) == "Đã hủy" && !conHieuLuc);
+    int tongSoDangKy;
+    bool lopDaHuy, conHieuLuc;
+    string tuKhoaDangKy, maSVDangKy, hoTenDangKy, trangThaiDangKy;
+    PTRDK nodeDangKy = BatDauDanhSachDangKy(duLieu.dsLopTinChi, 1, tuKhoaDangKy,
+                                            tongSoDangKy, lopDaHuy, loi);
+    assert(loi.empty() && tongSoDangKy == 2 && !lopDaHuy);
+    assert(nodeDangKy == lopMot->dssvdk);
+    assert(LayDongDangKyTiepTheo(duLieu.dsLop, nodeDangKy, tuKhoaDangKy, lopDaHuy,
+                                maSVDangKy, hoTenDangKy, trangThaiDangKy, conHieuLuc, loi));
+    assert(maSVDangKy == "N21DCCN002" && trangThaiDangKy == "Đang đăng ký" && conHieuLuc);
+    assert(LayDongDangKyTiepTheo(duLieu.dsLop, nodeDangKy, tuKhoaDangKy, lopDaHuy,
+                                maSVDangKy, hoTenDangKy, trangThaiDangKy, conHieuLuc, loi));
+    assert(maSVDangKy == "N21DCCN001" && trangThaiDangKy == "Đã hủy" && !conHieuLuc);
+    assert(nodeDangKy == nullptr);
+    assert(BatDauDanhSachDangKy(dsLTC, 4, tuKhoaDangKy, tongSoDangKy, lopDaHuy, loi) == nullptr);
+    assert(loi.empty() && tongSoDangKy == 0 && lopDaHuy);
+    assert(BatDauDanhSachDangKy(dsLTC, 999, tuKhoaDangKy, tongSoDangKy, lopDaHuy, loi) == nullptr);
+    assert(loi == "Không tìm thấy lớp tín chỉ.");
 
     assert(ThemLopTinChi(dsLTC, duLieu.dsMonHoc.root,
         Loptinchi{0, "INT101", NienKhoaHienTai(), 2, 2, 1, 2, false, nullptr}, loi));
@@ -145,15 +179,18 @@ int main() {
     assert(dsLTC.daTaoTraCuu && dsLTC.dsTraCuu == mangCu);
     assert(dsLTC.dsTraCuu[3].viTriLopTinChi == 3);
     assert(dsLTC.nodes[3] == dsLTC.dsTraCuu[3].lopTinChi);
-    LayLopDangKy(duLieu.dsLopTinChi, "N21DCCN001", NienKhoaHienTai(), 2, lopDangMo, lopDaDangKy);
-    assert(lopDangMo.size() == 1 && lopDaDangKy.size() == 1 && lopDaDangKy[0]->MALOPTC == 5);
-    assert(HuyDangKy(dsLTC, 5, " n21dccn001 ", loi));
+    KiemTraDanhSachLopDangKy(dsLTC, "N21DCCN001", 2, {{5, true}});
+    PTRDK nodeDangKyCu = TimDangKy(dsLTC, 5, "N21DCCN001", viTriDangKy);
+    nodeDangKyCu->dk.HUYDK = true;
+    nodeDangKyCu->dk.DIEM = 8.5F;
+    --dsLTC.nodes[3]->soDangKyHieuLuc;
     assert(dsLTC.nodes[3]->soDangKy == 1 && dsLTC.nodes[3]->soDangKyHieuLuc == 0);
     assert(DangKyLopTinChi(dsLTC, duLieu.dsLop, 5, "N21DCCN001", loi));
     assert(dsLTC.nodes[3]->soDangKy == 1 && dsLTC.nodes[3]->soDangKyHieuLuc == 1);
+    assert(TimDangKy(dsLTC, 5, "N21DCCN001", viTriDangKy) == nodeDangKyCu);
+    assert(!nodeDangKyCu->dk.HUYDK && nodeDangKyCu->dk.DIEM == -1.0F);
     assert(dsLTC.daTaoTraCuu && dsLTC.dsTraCuu == mangCu && dsLTC.soLuongTraCuu == 5);
-    LayLopDangKy(duLieu.dsLopTinChi, "N21DCCN001", NienKhoaHienTai(), 2, lopDangMo, lopDaDangKy);
-    assert(lopDaDangKy.size() == 1 && lopDaDangKy[0] == lopDangMo[0]);
+    KiemTraDanhSachLopDangKy(dsLTC, "N21DCCN001", 2, {{5, true}});
 
     std::filesystem::path fileDangKy =
         std::filesystem::current_path() / "registration_test.txt";
@@ -164,22 +201,28 @@ int main() {
     TaoDuLieuCoBan(*duLieuGhiFile, loi);
     duLieuGhiFile->tenFileLopTinChi = fileDangKy.string();
     assert(DangKyVaLuu(duLieuGhiFile->dsLopTinChi, duLieuGhiFile->dsLop, duLieuGhiFile->tenFileLopTinChi, duLieuGhiFile->phienBanDuLieu, 1, "N21DCCN001", loi));
-    LayLopDangKy(duLieuGhiFile->dsLopTinChi, "N21DCCN001", NienKhoaHienTai(), 1, lopDangMo, lopDaDangKy);
-    assert(lopDaDangKy.size() == 1 && lopDaDangKy[0] == lopDangMo[0]);
+    KiemTraDanhSachLopDangKy(duLieuGhiFile->dsLopTinChi, "N21DCCN001", 1,
+                            {{1, true}, {2, false}, {3, false}});
     Loptinchi* lopCanKiemTra = TimLopTinChiTheoMa(duLieuGhiFile->dsLopTinChi, 1);
     assert(lopCanKiemTra->soDangKyHieuLuc == 1);
     assert(SinhVienDaDangKy(duLieuGhiFile->dsLopTinChi, "N21DCCN001"));
     assert(!SinhVienDaDangKy(duLieuGhiFile->dsLopTinChi, "N21DCCN002"));
     assert(duLieuGhiFile->dsLopTinChi.soLuongTraCuu == 1);
 
-    // Lỗi ghi file vẫn được báo, các node và sĩ số trên RAM giữ dữ liệu vừa sửa.
-    duLieuGhiFile->tenFileLopTinChi = (fileDangKy / "khongtheghi.txt").string();
+    // Đường dẫn trống cũng phải báo lỗi ghi file; dữ liệu RAM vẫn đã thay đổi.
+    duLieuGhiFile->tenFileLopTinChi.clear();
+    int phienBanTruocLoi = duLieuGhiFile->phienBanDuLieu.dangKy;
     assert(!DangKyVaLuu(duLieuGhiFile->dsLopTinChi, duLieuGhiFile->dsLop, duLieuGhiFile->tenFileLopTinChi, duLieuGhiFile->phienBanDuLieu, 1, "N21DCCN002", loi));
+    assert(loi == "Không thể mở tệp dữ liệu để ghi: ");
+    assert(duLieuGhiFile->phienBanDuLieu.dangKy == phienBanTruocLoi + 1);
     assert(lopCanKiemTra->soDangKyHieuLuc == 2);
-    assert(!HuyDangKyVaLuu(duLieuGhiFile->dsLopTinChi, duLieuGhiFile->tenFileLopTinChi, duLieuGhiFile->phienBanDuLieu, 1, "N21DCCN001", loi));
+    duLieuGhiFile->tenFileLopTinChi = (fileDangKy / "khongtheghi.txt").string();
+    TimDangKy(duLieuGhiFile->dsLopTinChi, 1, "N21DCCN001", viTriDangKy)->dk.HUYDK = true;
+    --lopCanKiemTra->soDangKyHieuLuc;
+    assert(!GhiDanhSachLopTinChi(duLieuGhiFile->tenFileLopTinChi, duLieuGhiFile->dsLopTinChi, loi));
     assert(lopCanKiemTra->soDangKyHieuLuc == 1);
-    LayLopDangKy(duLieuGhiFile->dsLopTinChi, "N21DCCN001", NienKhoaHienTai(), 1, lopDangMo, lopDaDangKy);
-    assert(!lopDangMo.empty() && lopDaDangKy.empty());
+    KiemTraDanhSachLopDangKy(duLieuGhiFile->dsLopTinChi, "N21DCCN001", 1,
+                            {{1, false}, {2, false}, {3, false}});
     assert(SinhVienDaDangKy(duLieuGhiFile->dsLopTinChi, "N21DCCN002"));
     assert(SinhVienDaDangKy(duLieuGhiFile->dsLopTinChi, "N21DCCN001"));
     duLieuGhiFile->tenFileLopTinChi = fileDangKy.string();
@@ -191,19 +234,27 @@ int main() {
     ));
     PTRDK dangKyDocLai = TimDangKy(duLieuDocLai->dsLopTinChi, 1, "N21DCCN001", viTriDangKy);
     assert(dangKyDocLai != nullptr && !dangKyDocLai->dk.HUYDK);
-    const PTRDK* dongTruocKhiNap = LaySinhVienDangKy(duLieuDocLai->dsLopTinChi, duLieuDocLai->dsLop, 1, "",
-                                            soDongDangKy, tongSoDangKy, lopDaHuy, loi);
-    assert(loi.empty() && soDongDangKy == 1 && dongTruocKhiNap[0] == dangKyDocLai);
+    nodeDangKy = BatDauDanhSachDangKy(duLieuDocLai->dsLopTinChi, 1, tuKhoaDangKy,
+                                      tongSoDangKy, lopDaHuy, loi);
+    assert(loi.empty() && tongSoDangKy == 1 && nodeDangKy == dangKyDocLai);
+    assert(LayDongDangKyTiepTheo(duLieuDocLai->dsLop, nodeDangKy, tuKhoaDangKy, lopDaHuy,
+                                maSVDangKy, hoTenDangKy, trangThaiDangKy, conHieuLuc, loi));
+    assert(maSVDangKy == "N21DCCN001" && nodeDangKy == nullptr);
     assert(TimLopTinChiTheoMa(duLieuDocLai->dsLopTinChi, 1)->soDangKy == 1);
     assert(!SinhVienDaDangKy(duLieuDocLai->dsLopTinChi, "N21DCCN002"));
     duLieuGhiFile->tenFileLopTinChi = (fileDangKy / "khongtheghi.txt").string();
     assert(!DangKyVaLuu(duLieuGhiFile->dsLopTinChi, duLieuGhiFile->dsLop, duLieuGhiFile->tenFileLopTinChi, duLieuGhiFile->phienBanDuLieu, 1, "N21DCCN001", loi));
     assert(lopCanKiemTra->soDangKyHieuLuc == 2);
-    LayLopDangKy(duLieuGhiFile->dsLopTinChi, "N21DCCN001", NienKhoaHienTai(), 1, lopDangMo, lopDaDangKy);
-    assert(lopDaDangKy.size() == 1 && lopDaDangKy[0] == lopDangMo[0]);
+    KiemTraDanhSachLopDangKy(duLieuGhiFile->dsLopTinChi, "N21DCCN001", 1,
+                            {{1, true}, {2, false}, {3, false}});
     duLieuGhiFile->tenFileLopTinChi = fileDangKy.string();
-    assert(HuyDangKyVaLuu(duLieuGhiFile->dsLopTinChi, duLieuGhiFile->tenFileLopTinChi, duLieuGhiFile->phienBanDuLieu, 1, "N21DCCN001", loi));
+    TimDangKy(duLieuGhiFile->dsLopTinChi, 1, "N21DCCN001", viTriDangKy)->dk.HUYDK = true;
+    --lopCanKiemTra->soDangKyHieuLuc;
+    assert(GhiDanhSachLopTinChi(duLieuGhiFile->tenFileLopTinChi, duLieuGhiFile->dsLopTinChi, loi));
     assert(lopCanKiemTra->soDangKyHieuLuc == 1);
+    assert(DocDanhSachLopTinChi(fileDangKy.string(), duLieuDocLai->dsLopTinChi, duLieuDocLai->dsMonHoc.root, loi));
+    assert(TimDangKy(duLieuDocLai->dsLopTinChi, 1, "N21DCCN001", viTriDangKy)->dk.HUYDK);
+    assert(TimLopTinChiTheoMa(duLieuDocLai->dsLopTinChi, 1)->soDangKyHieuLuc == 1);
     assert(DangKyVaLuu(duLieuGhiFile->dsLopTinChi, duLieuGhiFile->dsLop, duLieuGhiFile->tenFileLopTinChi, duLieuGhiFile->phienBanDuLieu, 1, "N21DCCN001", loi));
     assert(lopCanKiemTra->soDangKyHieuLuc == 2);
     assert(SinhVienDaDangKy(duLieuGhiFile->dsLopTinChi, "N21DCCN001"));
@@ -214,23 +265,51 @@ int main() {
             << "N21DCCN002|8.5|0\n#\n";
     }
     assert(DocDanhSachLopTinChi(fileDangKy.string(), duLieuDocLai->dsLopTinChi, duLieuDocLai->dsMonHoc.root, loi));
-    assert(duLieuDocLai->dsLopTinChi.mangSinhVienDangKy == nullptr);
-    assert(duLieuDocLai->dsLopTinChi.sucChuaSinhVienDangKy == 0);
-    const PTRDK* dongSauKhiNap = LaySinhVienDangKy(duLieuDocLai->dsLopTinChi, duLieuDocLai->dsLop, 1, "",
-                                           soDongDangKy, tongSoDangKy, lopDaHuy, loi);
-    assert(loi.empty() && soDongDangKy == 1 && tongSoDangKy == 1);
-    assert(dongSauKhiNap[0] == duLieuDocLai->dsLopTinChi.nodes[0]->dssvdk);
-    assert(dongSauKhiNap[0]->dk.MASV == "N21DCCN002" && dongSauKhiNap[0]->dk.DIEM == 8.5F);
+    nodeDangKy = BatDauDanhSachDangKy(duLieuDocLai->dsLopTinChi, 1, tuKhoaDangKy,
+                                      tongSoDangKy, lopDaHuy, loi);
+    assert(loi.empty() && tongSoDangKy == 1);
+    assert(nodeDangKy == duLieuDocLai->dsLopTinChi.nodes[0]->dssvdk && nodeDangKy->dk.DIEM == 8.5F);
+    assert(LayDongDangKyTiepTheo(duLieuDocLai->dsLop, nodeDangKy, tuKhoaDangKy, lopDaHuy,
+                                maSVDangKy, hoTenDangKy, trangThaiDangKy, conHieuLuc, loi));
+    assert(maSVDangKy == "N21DCCN002" && nodeDangKy == nullptr);
+
+    // File cũ có đăng ký mà mã sinh viên không tồn tại: trả lỗi khi duyệt tới node đó.
+    {
+        std::ofstream tep(fileDangKy, std::ios::trunc);
+        tep << "1|INT101|" << NienKhoaHienTai() << "|1|1|1|2|0\n"
+            << "N21DCCN002|8.5|0\nN21DCCN999|-1|0\n#\n";
+    }
+    assert(DocDanhSachLopTinChi(fileDangKy.string(), duLieuDocLai->dsLopTinChi, duLieuDocLai->dsMonHoc.root, loi));
+    nodeDangKy = BatDauDanhSachDangKy(duLieuDocLai->dsLopTinChi, 1, tuKhoaDangKy,
+                                      tongSoDangKy, lopDaHuy, loi);
+    assert(tongSoDangKy == 2 && loi.empty());
+    assert(LayDongDangKyTiepTheo(duLieuDocLai->dsLop, nodeDangKy, tuKhoaDangKy, lopDaHuy,
+                                maSVDangKy, hoTenDangKy, trangThaiDangKy, conHieuLuc, loi));
+    assert(maSVDangKy == "N21DCCN002");
+    assert(!LayDongDangKyTiepTheo(duLieuDocLai->dsLop, nodeDangKy, tuKhoaDangKy, lopDaHuy,
+                                 maSVDangKy, hoTenDangKy, trangThaiDangKy, conHieuLuc, loi));
+    assert(loi == "Không tìm thấy thông tin sinh viên N21DCCN999" && nodeDangKy == nullptr);
+
     {
         std::ofstream tep(fileDangKy, std::ios::trunc);
     }
     assert(DocDanhSachLopTinChi(fileDangKy.string(), duLieuDocLai->dsLopTinChi, duLieuDocLai->dsMonHoc.root, loi));
     assert(!SinhVienDaDangKy(duLieuDocLai->dsLopTinChi, "N21DCCN001"));
 
+    // Chèn trước đăng ký có sẵn của cùng sinh viên và giữ đúng thứ tự tra cứu.
+    auto duLieuChen = std::make_unique<DuLieuKiemThu>();
+    TaoDuLieuCoBan(*duLieuChen, loi);
+    assert(DangKyLopTinChi(duLieuChen->dsLopTinChi, duLieuChen->dsLop, 3, "N21DCCN001", loi));
+    assert(DangKyLopTinChi(duLieuChen->dsLopTinChi, duLieuChen->dsLop, 1, "N21DCCN001", loi));
+    assert(DangKyLopTinChi(duLieuChen->dsLopTinChi, duLieuChen->dsLop, 2, "N21DCCN002", loi));
+    assert(duLieuChen->dsLopTinChi.soLuongTraCuu == 3);
+    TraCuuDangKy* mangChen = duLieuChen->dsLopTinChi.dsTraCuu;
+    assert(mangChen[0].lopTinChi->MALOPTC == 1 && mangChen[0].node->dk.MASV == "N21DCCN001");
+    assert(mangChen[1].lopTinChi->MALOPTC == 3 && mangChen[1].node->dk.MASV == "N21DCCN001");
+    assert(mangChen[2].lopTinChi->MALOPTC == 2 && mangChen[2].node->dk.MASV == "N21DCCN002");
+
     std::filesystem::remove(fileDangKy);
     std::filesystem::remove("registration_test_temp.txt");
     std::filesystem::remove("registration_test_backup.txt");
-    GiaiPhongMangKetQua(lopDangMo);
-    GiaiPhongMangKetQua(lopDaDangKy);
     return 0;
 }

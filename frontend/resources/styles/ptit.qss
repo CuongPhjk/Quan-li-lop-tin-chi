@@ -399,57 +399,6 @@ QMenu::separator {
     border-bottom: 1px solid #e2e8f0;
 }
 
-/* --- CONFIRM DIALOG COMPONENT --- */
-QDialog#confirmDialog {
-    background-color: #ffffff;
-    border-radius: 10px;
-}
-
-QLabel#confirmIcon {
-    font-size: 36px;
-    color: #f59e0b;
-    background: transparent;
-}
-
-QLabel#confirmMessage {
-    color: #1e293b;
-    font-size: 14px;
-    background: transparent;
-}
-
-QPushButton#cancelButton {
-    background-color: #eef2f7;
-    color: #26384d;
-    border: 1px solid #d3dde8;
-    min-width: 110px;
-    min-height: 38px;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: 500;
-}
-
-QPushButton#cancelButton:hover {
-    background-color: #e1e7ee;
-    border-color: #c4d1df;
-    color: #0f172a;
-}
-
-QPushButton#confirmButton {
-    background-color: #ef4444;
-    color: #ffffff;
-    border: 1px solid #ef4444;
-    min-width: 110px;
-    min-height: 38px;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: 600;
-}
-
-QPushButton#confirmButton:hover {
-    background-color: #dc2626;
-    border-color: #dc2626;
-}
-
 /* --- NOTIFICATION & TOAST COMPONENT --- */
 QFrame#toastFrame {
     border-radius: 10px;

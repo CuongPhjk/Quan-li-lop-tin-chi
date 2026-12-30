@@ -12,12 +12,13 @@ int main() {
     bool daThayDoi;
 
     assert(ThemLop(
-        duLieu.dsLop, Lop{" d22cqcn01 ", " Cong nghe thong tin ", nullptr}, loi
+        duLieu.dsLop, Lop{" d22cqcn01 ", u8"  công NGHỆ thông tin ", nullptr}, loi
     ));
     assert(ThemLop(
         duLieu.dsLop, Lop{"D21CQCN01", "Ky thuat may tinh", nullptr}, loi
     ));
     assert(duLieu.dsLop.nodes[0].MALOP == "D22CQCN01");
+    assert(duLieu.dsLop.nodes[0].TENLOP == u8"Công Nghệ Thông Tin");
     assert(duLieu.dsLop.nodes[1].MALOP == "D21CQCN01");
     assert(TimViTriLop(duLieu.dsLop, " d21cqcn01 ") == 1);
     assert(TimViTriLop(duLieu.dsLop, "LOPKHONGCO") == -1);
@@ -93,7 +94,7 @@ int main() {
     assert(NapDanhSachLopSinhVien(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, fileSinhVien.string(), loi));
     assert(duLieuFile.dsLop.n == 1);
     assert(duLieuFile.dsLop.nodes[0].MALOP == "D21CQCN01");
-    assert(duLieuFile.dsLop.nodes[0].TENLOP == "Cong nghe thong tin");
+    assert(duLieuFile.dsLop.nodes[0].TENLOP == "Cong Nghe Thong Tin");
     assert(duLieuFile.dsLop.soLuongTraCuu == 1);
     assert(duLieuFile.dsLop.soLuongTraCuu == 1 && duLieuFile.dsLop.sucChuaTraCuu == 1);
     assert(duLieuFile.dsLop.dsTraCuu[0].node == duLieuFile.dsLop.nodes[0].dssv);
@@ -110,6 +111,12 @@ int main() {
     delete[] mangSinhVien;
     assert(duLieuFile.dsLop.soLuongTraCuu == 2 && duLieuFile.dsLop.sucChuaTraCuu == 2);
     assert(duLieuFile.dsLop.dsTraCuu[0].node->sv.MASV == "N21DCCN001");
+    {
+        std::ifstream tep(fileSinhVien);
+        string dong;
+        std::getline(tep, dong);
+        assert(dong == "D21CQCN01|Cong Nghe Thong Tin");
+    }
     // Đọc lại file vừa ghi: giữ thứ tự tên do thao tác thêm sinh viên tạo ra.
     assert(NapDanhSachLopSinhVien(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, fileSinhVien.string(), loi));
     assert(duLieuFile.dsLop.nodes[0].dssv->sv.TEN == "An");
@@ -125,8 +132,8 @@ int main() {
     assert(CapNhatVaLuuSinhVien(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, "N21DCCN002",
         {"N21DCCN002", u8"Trần Thị", u8"Bình", u8"Nữ", "0987654321"}, daThayDoi, loi));
     assert(!daThayDoi);
-    assert(!CapNhatVaLuuLop(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, "D21CQCN01", "Lop moi", daThayDoi, loi));
-    assert(daThayDoi && duLieuFile.dsLop.nodes[0].TENLOP == "Lop moi");
+    assert(!CapNhatVaLuuLop(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, "D21CQCN01", u8"quản TRỊ kinh doanh 2", daThayDoi, loi));
+    assert(daThayDoi && duLieuFile.dsLop.nodes[0].TENLOP == u8"Quản Trị Kinh Doanh 2");
     assert(!ThemVaLuuSinhVien(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, "D21CQCN01",
         {"SV01", "Le", "An", "Nam", "0901234567"}, loi));
     int viTriLop;

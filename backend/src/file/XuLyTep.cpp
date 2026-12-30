@@ -45,7 +45,7 @@ bool DocMotDongMonHoc(
     }
 
     monHoc.MAMH = ChuanHoaMa(cot[0]);
-    monHoc.TENMH = XoaKhoangTrangThua(cot[1]);
+    monHoc.TENMH = ChuanHoa(cot[1]);
     if (!ChuyenSangSoNguyen(cot[2], monHoc.STCLT)
         || !ChuyenSangSoNguyen(cot[3], monHoc.STCTH)) {
         loi = "Số tín chỉ lý thuyết và thực hành phải là số nguyên.";
@@ -307,8 +307,8 @@ bool DocDanhSachLopSinhVien(string tenFile, DS_LOP& dsLop, string& loi) {
             if (!TachChuoi(dong, '|', cot, 5)) {
                 loiDong = "Dòng sinh viên phải có 5 cột; kết thúc lớp bằng #.";
             } else {
-                Sinhvien sv{ChuanHoaMa(cot[0]), ChuanHoaHoTen(cot[1]),
-                    ChuanHoaHoTen(cot[2]), ChuanHoaHoTen(cot[3]), XoaKhoangTrangDauCuoi(cot[4])};
+                Sinhvien sv{ChuanHoaMa(cot[0]), ChuanHoa(cot[1]),
+                    ChuanHoa(cot[2]), ChuanHoa(cot[3]), XoaKhoangTrangDauCuoi(cot[4])};
                 if (KiemTraSinhVienTrongTep(sv, loiDong)) {
                     Lop& lop = dsLop.nodes[dsLop.n - 1];
                     PTRSV nodeMoi = new nodeSV{sv, nullptr};
@@ -564,8 +564,10 @@ bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, treeMH dsMonHoc, string
         return false;
     }
     GiaiPhongDanhSachLopTinChi(dsLTC, dsMonHoc);
-    MangKetQua<DongLopTinChi> lopTrongTep;
-    lopTrongTep.phanTu = new DongLopTinChi[MAXLTC];
+    int soLopTrongTep = 0;
+    int maTiepTheoTrongTep = 0;
+    string cotMa[2];
+    DongLopTinChi* lopTrongTep = new DongLopTinChi[MAXLTC];
     Loptinchi* lop = nullptr;
     PTRDK cuoi = nullptr;
     string dong;
@@ -576,6 +578,12 @@ bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, treeMH dsMonHoc, string
         string loiDong;
         if (!LaChuoiUtf8HopLe(dong)) {
             loiDong = "Dữ liệu phải dùng mã hóa UTF-8.";
+        } else if (soDong == 1 && TachChuoi(dong, '|', cotMa, 2)
+                   && cotMa[0] == "MA_TIEP_THEO") {
+            if (!ChuyenSangSoNguyen(cotMa[1], maTiepTheoTrongTep)
+                || maTiepTheoTrongTep <= 0) {
+                loiDong = "Mã lớp tín chỉ tiếp theo phải là số nguyên dương.";
+            }
         } else if (dong == "#") {
             if (lop == nullptr) loiDong = "Dấu # không có lớp tín chỉ tương ứng.";
             else {
@@ -591,7 +599,7 @@ bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, treeMH dsMonHoc, string
                 dsLTC.nodes[dsLTC.n++] = lop;
                 treeMH monHoc = TimMonHoc(dsMonHoc, lop->MAMH);
                 if (monHoc != nullptr) ++monHoc->mh.soLopTinChi;
-                lopTrongTep[lopTrongTep.soLuong++] = {lop, soDong};
+                lopTrongTep[soLopTrongTep++] = {lop, soDong};
                 if (lop->MALOPTC >= dsLTC.maTiepTheo) {
                     dsLTC.maTiepTheo = lop->MALOPTC + 1;
                 }
@@ -607,12 +615,19 @@ bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, treeMH dsMonHoc, string
     if (loi.empty()) {
         if (!tep.eof()) loi = "Không thể đọc hết tệp lớp tín chỉ.";
         else if (lop != nullptr) loi = "Thiếu dấu # kết thúc lớp tín chỉ.";
+        else if (maTiepTheoTrongTep > 0) {
+            if (maTiepTheoTrongTep < dsLTC.maTiepTheo) {
+                loi = "Mã lớp tín chỉ tiếp theo phải lớn hơn mọi mã lớp hiện có.";
+            } else {
+                dsLTC.maTiepTheo = maTiepTheoTrongTep;
+            }
+        }
     }
 
     int* dongTheoViTri = new int[dsLTC.n];
     string loiTrung;
-    int dongTrung = KiemTraTrungLopTinChi(dsLTC, lopTrongTep.begin(),
-        lopTrongTep.size(), dongTheoViTri, loiTrung);
+    int dongTrung = KiemTraTrungLopTinChi(dsLTC, lopTrongTep,
+        soLopTrongTep, dongTheoViTri, loiTrung);
     ChuanBiMangTraCuuDangKy(dsLTC);
 
     int viTriLopTrung = -1;
@@ -642,12 +657,12 @@ bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, treeMH dsMonHoc, string
     }
     delete[] dongTheoViTri;
     if (!loi.empty()) {
-        GiaiPhongMangKetQua(lopTrongTep);
+        delete[] lopTrongTep;
         GiaiPhongDanhSachLopTinChi(dsLTC, dsMonHoc);
         return false;
     }
 
-    GiaiPhongMangKetQua(lopTrongTep);
+    delete[] lopTrongTep;
     return true;
 }
 
@@ -659,6 +674,8 @@ bool GhiDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, string& loi,
         loi = "Không thể mở tệp dữ liệu để ghi: " + tenFile;
         return false;
     }
+
+    tep << "MA_TIEP_THEO|" << dsLTC.maTiepTheo << '\n';
 
     BanNhapDiem& banNhap = dsLTC.banNhap;
     int soLuong = diemMoi == nullptr ? 0 : banNhap.soDongDaSua;
@@ -673,16 +690,13 @@ bool GhiDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, string& loi,
             DangKy& dk = node->dk;
             float diem = dk.DIEM;
             if (lop == lopNhapDiem && soDiemDaGhi < soLuong) {
-                for (int j = 0; j < soLuong; ++j) {
-                    int viTri = banNhap.dsDongDaSua[j];
-                    if (node == banNhap.bangDiem[viTri]) {
-                        diem = diemMoi[j];
-                        ++soDiemDaGhi;
-                        break;
-                    }
+                int viTri = banNhap.dsDongDaSua[soDiemDaGhi];
+                if (node == banNhap.bangDiem[viTri]) {
+                    diem = diemMoi[soDiemDaGhi];
+                    ++soDiemDaGhi;
                 }
             }
-            tep << dk.MASV << '|' << diem << '|'
+            tep << dk.MASV << '|' << DiemThanhChuoi(diem) << '|'
                 << (dk.HUYDK ? 1 : 0) << '\n';
         }
         tep << "#\n";

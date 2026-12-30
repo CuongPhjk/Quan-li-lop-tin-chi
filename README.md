@@ -116,7 +116,7 @@ Project có sẵn dữ liệu mẫu trong [backend/data](backend/data). Ứng d�
 | --- | --- |
 | [monhoc.txt](backend/data/monhoc.txt) | Mã môn, tên môn, tín chỉ lý thuyết và tín chỉ thực hành. |
 | [lopsinhvien.txt](backend/data/lopsinhvien.txt) | Mỗi khối gồm mã lớp, tên lớp và các dòng sinh viên chứa mã, họ, tên, phái, số điện thoại. |
-| [loptinchi.txt](backend/data/loptinchi.txt) | Mỗi khối gồm thông tin lớp tín chỉ và các dòng đăng ký chứa mã sinh viên, điểm, cờ hủy đăng ký. |
+| [loptinchi.txt](backend/data/loptinchi.txt) | Dòng đầu lưu mã lớp tiếp theo theo dạng `MA_TIEP_THEO\|6`. Các khối tiếp theo gồm thông tin lớp tín chỉ và các dòng đăng ký chứa mã sinh viên, điểm, cờ hủy đăng ký. |
 
 Các trường cách nhau bằng `|`. Khối lớp và lớp tín chỉ kết thúc bằng dòng `#`. Cờ trạng thái nhận `0` hoặc `1`. Điểm `-1` nghĩa là chưa nhập. Điểm `0` là điểm đã nhập. Khi lưu, chương trình ghi trực tiếp vào tệp liên quan.
 

@@ -92,31 +92,8 @@ bool SinhVienDaDangKy(DS_LTC& dsLTC, string maSV) {
     return TimViTriDangKyDauTien(dsLTC, ChuanHoaMa(maSV)) >= 0;
 }
 
-bool SinhVienDaDangKyMonTrongHocKy(
-    DS_LTC& dsLTC,
-    string maSV,
-    string maMH,
-    string nienKhoa,
-    int hocKy,
-    int maLopTCBoQua
-) {
-    string maMonDaChuanHoa = ChuanHoaMa(maMH);
-    string nienKhoaDaChuanHoa = XoaKhoangTrangDauCuoi(nienKhoa);
-    maSV = ChuanHoaMa(maSV);
-    int viTri = TimViTriDangKyDauTien(dsLTC, maSV);
-    for (int i = viTri; i >= 0 && i < dsLTC.soLuongTraCuu
-         && dsLTC.dsTraCuu[i].node->dk.MASV == maSV; ++i) {
-        TraCuuDangKy& muc = dsLTC.dsTraCuu[i];
-        Loptinchi& lop = *muc.lopTinChi;
-        if (lop.MALOPTC != maLopTCBoQua && !lop.HUYLOP && !muc.node->dk.HUYDK
-            && lop.NIENKHOA == nienKhoaDaChuanHoa && lop.HOCKY == hocKy
-            && lop.MAMH == maMonDaChuanHoa) return true;
-    }
-    return false;
-}
-
 // ==========================================
-// ĐĂNG KÝ VÀ HỦY ĐĂNG KÝ
+// ĐĂNG KÝ LỚP TÍN CHỈ
 // ==========================================
 
 bool DangKyLopTinChi(
@@ -128,8 +105,7 @@ bool DangKyLopTinChi(
 ) {
     loi.clear();
     string maDaChuanHoa = ChuanHoaMa(maSV);
-    int viTriLop;
-    if (TimSinhVienToanTruong(dsLop, maDaChuanHoa, viTriLop) == nullptr) {
+    if (TimSinhVienTheoMa(dsLop, maDaChuanHoa) == nullptr) {
         loi = "Mã sinh viên không tồn tại.";
         return false;
     }
@@ -143,20 +119,39 @@ bool DangKyLopTinChi(
         loi = "Lớp tín chỉ đã bị hủy.";
         return false;
     }
-    int viTriChen;
-    PTRDK dangKyCu = TimDangKy(dsLTC, maLopTC, maDaChuanHoa, viTriChen);
-    if (dangKyCu != nullptr && !dangKyCu->dk.HUYDK) {
-        loi = "Sinh viên đã đăng ký lớp tín chỉ này.";
-        return false;
+    ChuanBiMangTraCuuDangKy(dsLTC);
+    int viTriChen = TimViTriChenDangKy(dsLTC, maDaChuanHoa, 0);
+    PTRDK dangKyCu = nullptr;
+    bool trungMon = false;
+
+    for (int i = viTriChen; i < dsLTC.soLuongTraCuu
+         && dsLTC.dsTraCuu[i].node->dk.MASV == maDaChuanHoa; ++i) {
+        TraCuuDangKy& muc = dsLTC.dsTraCuu[i];
+        Loptinchi& lopDaDangKy = *muc.lopTinChi;
+
+        if (lopDaDangKy.MALOPTC == maLopTC) {
+            dangKyCu = muc.node;
+            if (!dangKyCu->dk.HUYDK) {
+                loi = "Sinh viên đã đăng ký lớp tín chỉ này.";
+                return false;
+            }
+        }
+        if (lopDaDangKy.MALOPTC < maLopTC) {
+            viTriChen = i + 1;
+        }
+        if (!lopDaDangKy.HUYLOP && !muc.node->dk.HUYDK
+            && lopDaDangKy.MAMH == lop->MAMH
+            && lopDaDangKy.NIENKHOA == lop->NIENKHOA
+            && lopDaDangKy.HOCKY == lop->HOCKY) {
+            trungMon = true;
+        }
     }
-    if (!LopTinChiConCho(*lop)) {
+
+    if (lop->soDangKyHieuLuc >= lop->SOSVMAX) {
         loi = "Lớp tín chỉ đã hết chỗ.";
         return false;
     }
-    if (SinhVienDaDangKyMonTrongHocKy(
-        dsLTC, maDaChuanHoa, lop->MAMH,
-        lop->NIENKHOA, lop->HOCKY, lop->MALOPTC
-    )) {
+    if (trungMon) {
         loi = "Sinh viên đã đăng ký môn học này trong cùng học kỳ.";
         return false;
     }
@@ -185,144 +180,54 @@ bool DangKyLopTinChi(
     return true;
 }
 
-bool HuyDangKy(
-    DS_LTC& dsLTC,
-    int maLopTC,
-    string maSV,
-    string& loi
-) {
-    loi.clear();
-    Loptinchi* lop = TimLopTinChiTheoMa(dsLTC, maLopTC);
-    if (lop == nullptr) {
-        loi = "Không tìm thấy lớp tín chỉ.";
-        return false;
-    }
-    int viTriDangKy;
-    PTRDK dangKy = TimDangKy(dsLTC, maLopTC, ChuanHoaMa(maSV), viTriDangKy);
-    if (dangKy == nullptr || dangKy->dk.HUYDK) {
-        loi = "Sinh viên chưa đăng ký lớp tín chỉ này.";
-        return false;
-    }
-    dangKy->dk.HUYDK = true;
-    --lop->soDangKyHieuLuc;
-    return true;
-}
-
 // ==========================================
 // CẬP NHẬT VÀ LƯU FILE ĐĂNG KÝ
 // ==========================================
-
-static bool LuuDanhSachDangKy(DS_LTC& dsLTC, const string& tenFileLopTinChi, PhienBanDuLieu& phienBan,
-    string& loi) {
-    ++phienBan.dangKy;
-    return tenFileLopTinChi.empty()
-        || GhiDanhSachLopTinChi(
-            tenFileLopTinChi, dsLTC, loi
-        );
-}
 
 bool DangKyVaLuu(DS_LTC& dsLTC, DS_LOP& dsLop, const string& tenFileLopTinChi, PhienBanDuLieu& phienBan,
     int maLopTC, string maSV, string& loi) {
     if (!DangKyLopTinChi(dsLTC, dsLop, maLopTC, maSV, loi)) {
         return false;
     }
-    return LuuDanhSachDangKy(dsLTC, tenFileLopTinChi, phienBan, loi);
-}
-
-bool HuyDangKyVaLuu(DS_LTC& dsLTC, const string& tenFileLopTinChi, PhienBanDuLieu& phienBan,
-    int maLopTC, string maSV, string& loi) {
-    if (!HuyDangKy(dsLTC, maLopTC, maSV, loi)) return false;
-    return LuuDanhSachDangKy(dsLTC, tenFileLopTinChi, phienBan, loi);
-}
-
-// ==========================================
-// HỖ TRỢ MẢNG DANH SÁCH SINH VIÊN ĐĂNG KÝ
-// ==========================================
-
-void GiaiPhongMangSinhVienDangKy(DS_LTC& dsLTC) {
-    delete[] dsLTC.mangSinhVienDangKy;
-    dsLTC.mangSinhVienDangKy = nullptr;
-    dsLTC.sucChuaSinhVienDangKy = 0;
-}
-
-PTRDK* ChuanBiMangSinhVienDangKy(DS_LTC& dsLTC, int sucChua) {
-    if (sucChua > dsLTC.sucChuaSinhVienDangKy) {
-        GiaiPhongMangSinhVienDangKy(dsLTC);
-        dsLTC.mangSinhVienDangKy = new PTRDK[sucChua];
-        dsLTC.sucChuaSinhVienDangKy = sucChua;
-    }
-    return dsLTC.mangSinhVienDangKy;
+    ++phienBan.dangKy;
+    return GhiDanhSachLopTinChi(tenFileLopTinChi, dsLTC, loi);
 }
 
 // ==========================================
 // LẤY DANH SÁCH VÀ THÔNG TIN ĐĂNG KÝ
 // ==========================================
 
-void LayLopDangKy(DS_LTC& dsLTC, string maSV, const string& nienKhoa, int hocKy,
-    MangKetQua<Loptinchi*>& lopDangMo, MangKetQua<Loptinchi*>& lopDaDangKy) {
-    GiaiPhongMangKetQua(lopDangMo);
-    GiaiPhongMangKetQua(lopDaDangKy);
-    if (dsLTC.n == 0 || nienKhoa.empty() || hocKy <= 0) return;
-
+int BatDauDuyetLopDangKy(DS_LTC& dsLTC, string& maSV) {
     maSV = ChuanHoaMa(maSV);
-    int viTri = TimViTriDangKyDauTien(dsLTC, maSV);
-    int cuoi = viTri;
-    while (cuoi >= 0 && cuoi < dsLTC.soLuongTraCuu
-           && dsLTC.dsTraCuu[cuoi].node->dk.MASV == maSV) ++cuoi;
+    if (dsLTC.n == 0) return -1;
+    return TimViTriDangKyDauTien(dsLTC, maSV);
+}
 
-    lopDangMo.phanTu = new Loptinchi*[dsLTC.n];
-    if (viTri < cuoi) lopDaDangKy.phanTu = new Loptinchi*[cuoi - viTri];
-    for (int i = 0; i < dsLTC.n; ++i) {
-        Loptinchi* lop = dsLTC.nodes[i];
+const Loptinchi* LayDongLopDangKyTiepTheo(const DS_LTC& dsLTC, const string& maSV,
+    const string& nienKhoa, int hocKy, int& viTriLop, int& viTriDangKy, bool& daDangKy) {
+    daDangKy = false;
+    if (nienKhoa.empty() || hocKy <= 0) return nullptr;
+
+    while (viTriLop < dsLTC.n) {
+        const Loptinchi* lop = dsLTC.nodes[viTriLop++];
         if (lop->HUYLOP || lop->NIENKHOA != nienKhoa || lop->HOCKY != hocKy) continue;
-        lopDangMo[lopDangMo.soLuong++] = lop;
 
-        // Hai danh sách đều tăng theo mã lớp tín chỉ trong đoạn đang xét.
-        while (viTri < cuoi && dsLTC.dsTraCuu[viTri].lopTinChi->MALOPTC < lop->MALOPTC)
-            ++viTri;
-        if (viTri < cuoi && dsLTC.dsTraCuu[viTri].lopTinChi == lop
-            && !dsLTC.dsTraCuu[viTri].node->dk.HUYDK) {
-            lopDaDangKy[lopDaDangKy.soLuong++] = lop;
+        // Lớp tín chỉ và đoạn đăng ký của sinh viên đều tăng theo mã lớp.
+        while (viTriDangKy >= 0 && viTriDangKy < dsLTC.soLuongTraCuu) {
+            const TraCuuDangKy& muc = dsLTC.dsTraCuu[viTriDangKy];
+            if (muc.node->dk.MASV != maSV || muc.lopTinChi->MALOPTC > lop->MALOPTC) break;
+
+            ++viTriDangKy;
+            if (muc.lopTinChi == lop) {
+                daDangKy = !muc.node->dk.HUYDK;
+                break;
+            }
         }
-    }
-}
 
-const PTRDK* LaySinhVienDangKy(DS_LTC& dsLTC, DS_LOP& dsLop, int maLop, string tuKhoa,
-    int& soLuong, int& tongSo, bool& lopDaHuy, string& loi) {
-    loi.clear();
-    soLuong = 0;
-    tongSo = 0;
-    lopDaHuy = false;
-    Loptinchi* lop = TimLopTinChiTheoMa(dsLTC, maLop);
-    if (lop == nullptr) {
-        loi = "Không tìm thấy lớp tín chỉ.";
-        return nullptr;
+        return lop;
     }
 
-    PTRDK* danhSach = ChuanBiMangSinhVienDangKy(dsLTC, lop->soDangKy);
-    tuKhoa = ChuyenThanhChuThuong(XoaKhoangTrangDauCuoi(tuKhoa));
-    int soKhop = 0;
-    for (PTRDK node = lop->dssvdk; node != nullptr; node = node->next) {
-        const string& maSV = node->dk.MASV;
-        PTRSV sinhVien = TimSinhVienTheoMa(dsLop, maSV);
-        if (sinhVien == nullptr) {
-            loi = "Không tìm thấy thông tin sinh viên " + maSV;
-            return nullptr;
-        }
-        if (ChuaTuKhoa(maSV, tuKhoa) || ChuaTuKhoa(sinhVien->sv.HO + " " + sinhVien->sv.TEN, tuKhoa)) {
-            danhSach[soKhop++] = node;
-        }
-    }
-    soLuong = soKhop;
-    tongSo = lop->soDangKy;
-    lopDaHuy = lop->HUYLOP;
-    return soLuong > 0 ? danhSach : nullptr;
-}
-
-string LayHoTenSinhVienDangKy(DS_LOP& dsLop, const string& maSV) {
-    PTRSV node = TimSinhVienTheoMa(dsLop, maSV);
-    if (node == nullptr) return "";
-    return node->sv.HO + " " + node->sv.TEN;
+    return nullptr;
 }
 
 string TrangThaiSinhVienDangKy(const DangKy& dangKy, bool lopDaHuy, bool& conHieuLuc) {
@@ -332,6 +237,48 @@ string TrangThaiSinhVienDangKy(const DangKy& dangKy, bool lopDaHuy, bool& conHie
     return "Đang đăng ký";
 }
 
+PTRDK BatDauDanhSachDangKy(DS_LTC& dsLTC, int maLop, string& tuKhoa,
+    int& tongSo, bool& lopDaHuy, string& loi) {
+    loi.clear();
+    tongSo = 0;
+    lopDaHuy = false;
+    Loptinchi* lop = TimLopTinChiTheoMa(dsLTC, maLop);
+    if (lop == nullptr) {
+        loi = "Không tìm thấy lớp tín chỉ.";
+        return nullptr;
+    }
+
+    tuKhoa = ChuyenThanhChuThuong(XoaKhoangTrangDauCuoi(tuKhoa));
+    tongSo = lop->soDangKy;
+    lopDaHuy = lop->HUYLOP;
+    return lop->dssvdk;
+}
+
+bool LayDongDangKyTiepTheo(DS_LOP& dsLop, PTRDK& node, const string& tuKhoa,
+    bool lopDaHuy, string& maSV, string& hoTen, string& trangThai,
+    bool& conHieuLuc, string& loi) {
+    loi.clear();
+    while (node != nullptr) {
+        PTRDK hienTai = node;
+        node = node->next;
+
+        PTRSV sinhVien = TimSinhVienTheoMa(dsLop, hienTai->dk.MASV);
+        if (sinhVien == nullptr) {
+            loi = "Không tìm thấy thông tin sinh viên " + hienTai->dk.MASV;
+            node = nullptr;
+            return false;
+        }
+
+        maSV = hienTai->dk.MASV;
+        hoTen = sinhVien->sv.HO + " " + sinhVien->sv.TEN;
+        if (!ChuaTuKhoa(maSV, tuKhoa) && !ChuaTuKhoa(hoTen, tuKhoa)) continue;
+
+        trangThai = TrangThaiSinhVienDangKy(hienTai->dk, lopDaHuy, conHieuLuc);
+        return true;
+    }
+    return false;
+}
+
 // ==========================================
 // GIẢI PHÓNG DANH SÁCH ĐĂNG KÝ
 // ==========================================
@@ -339,7 +286,6 @@ string TrangThaiSinhVienDangKy(const DangKy& dangKy, bool lopDaHuy, bool& conHie
 void GiaiPhongDanhSachDangKy(DS_LTC& dsLTC, Loptinchi& lop) {
     if (dsLTC.banNhap.maLopDangMo == lop.MALOPTC) BoBanNhapDiem(dsLTC.banNhap);
     if (lop.dssvdk != nullptr) {
-        GiaiPhongMangSinhVienDangKy(dsLTC);
         GiaiPhongMangTraCuuDangKy(dsLTC);
     }
     while (lop.dssvdk != nullptr) {

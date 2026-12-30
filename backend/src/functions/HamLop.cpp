@@ -32,7 +32,7 @@ bool ThemLop(DS_LOP& dsLop, Lop lop, string& loi) {
     }
 
     lop.MALOP = ChuanHoaMa(lop.MALOP);
-    lop.TENLOP = XoaKhoangTrangThua(lop.TENLOP);
+    lop.TENLOP = ChuanHoa(lop.TENLOP);
 
     if (TimViTriLop(dsLop, lop.MALOP) >= 0) {
         loi = "Mã lớp đã tồn tại.";
@@ -58,6 +58,9 @@ bool XoaLop(DS_LOP& dsLop, string maLop, string& loi) {
     if (dsLop.nodes[viTri].dssv != nullptr) {
         loi = "Không thể xóa lớp đang có sinh viên.";
         return false;
+    }
+    if (dsLop.maLopDangGiu == dsLop.nodes[viTri].MALOP) {
+        GiaiPhongThuTuSinhVien(dsLop);
     }
     for (int i = viTri; i < dsLop.n - 1; ++i) {
         dsLop.nodes[i] = dsLop.nodes[i + 1];
@@ -85,7 +88,7 @@ bool HieuChinhLop(
         loi = "Không tìm thấy lớp.";
         return false;
     }
-    string tenDaChuanHoa = XoaKhoangTrangThua(tenLopMoi);
+    string tenDaChuanHoa = ChuanHoa(tenLopMoi);
     if (lop->TENLOP == tenDaChuanHoa) return true;
     lop->TENLOP = tenDaChuanHoa;
     daThayDoi = true;
@@ -133,16 +136,23 @@ bool CapNhatVaLuuLop(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDu
 // LỌC DANH SÁCH LỚP
 // ==========================================
 
-void LocLop(const DS_LOP& dsLop, MangKetQua<Lop>& ketQua, string tuKhoa) {
-    GiaiPhongMangKetQua(ketQua);
+const Lop* LayLopTiepTheo(const DS_LOP& dsLop, int& viTri) {
+    if (viTri >= dsLop.n) return nullptr;
+    return &dsLop.nodes[viTri++];
+}
+
+Lop* LocLop(const DS_LOP& dsLop, int& soKetQua, string tuKhoa) {
+    soKetQua = 0;
+    Lop* ketQua = nullptr;
     tuKhoa = ChuyenThanhChuThuong(XoaKhoangTrangDauCuoi(tuKhoa));
-    if (dsLop.n > 0) ketQua.phanTu = new Lop[dsLop.n];
+    if (dsLop.n > 0) ketQua = new Lop[dsLop.n];
     for (int i = 0; i < dsLop.n; ++i) {
         const Lop& lop = dsLop.nodes[i];
         if (ChuaTuKhoa(lop.MALOP, tuKhoa) || ChuaTuKhoa(lop.TENLOP, tuKhoa)) {
-            ketQua[ketQua.soLuong++] = {lop.MALOP, lop.TENLOP, nullptr, lop.soSinhVien};
+            ketQua[soKetQua++] = {lop.MALOP, lop.TENLOP, nullptr, lop.soSinhVien};
         }
     }
+    return ketQua;
 }
 
 // ==========================================

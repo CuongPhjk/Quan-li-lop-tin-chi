@@ -180,6 +180,22 @@ int main() {
                                 duLieuDocLai.dsLopTinChi, duLieuDocLai.dsMonHoc.root, loi));
     assert(TimMonHoc(duLieuDocLai.dsMonHoc.root, "INT100")->mh.soLopTinChi == 1);
 
+    // Xóa lớp mang mã lớn nhất, lưu và nạp lại vẫn phải cấp mã chưa từng sử dụng.
+    assert(XoaVaLuuLopTinChi(duLieuDocLai.dsLopTinChi, duLieuDocLai.dsMonHoc.root,
+        fileLopTinChi.string(), duLieuDocLai.phienBanDuLieu, 3, loi));
+    {
+        std::ifstream tep(fileLopTinChi);
+        string dongDau;
+        assert(getline(tep, dongDau) && dongDau == "MA_TIEP_THEO|4");
+    }
+    assert(DocDanhSachLopTinChi(fileLopTinChi.string(), duLieuDocLai.dsLopTinChi,
+        duLieuDocLai.dsMonHoc.root, loi));
+    assert(duLieuDocLai.dsLopTinChi.n == 1 && duLieuDocLai.dsLopTinChi.maTiepTheo == 4);
+    assert(ThemVaLuuLopTinChi(duLieuDocLai.dsLopTinChi, duLieuDocLai.dsMonHoc.root,
+        fileLopTinChi.string(), duLieuDocLai.phienBanDuLieu, lopSauKhiXoa, loi));
+    assert(duLieuDocLai.dsLopTinChi.nodes[1]->MALOPTC == 4);
+    assert(duLieuDocLai.dsLopTinChi.maTiepTheo == 5);
+
     // Dữ liệu cũ có mã lớp không tăng dần phải được sắp khi nạp; giữ thứ tự đăng ký.
     {
         std::ofstream tep(fileLopTinChi, std::ios::binary);
@@ -208,12 +224,13 @@ int main() {
     assert(TimViTriLopTinChiTheoMa(dsDocLai, 2) == 0);
     assert(TimViTriLopTinChiTheoMa(dsDocLai, 1) == -1);
     assert(TimViTriLopTinChiTheoMa(dsDocLai, 10) == -1);
-    MangKetQua<Loptinchi*> lopTheoKy;
-    LocLopTinChi(dsDocLai, duLieuDocLai.dsMonHoc.root, "", "2026-2027", 0, 1, lopTheoKy);
-    assert(lopTheoKy.size() == 2 && lopTheoKy[0] == dsDocLai.nodes[0] && lopTheoKy[1] == dsDocLai.nodes[1]);
-    LocLopTinChi(dsDocLai, duLieuDocLai.dsMonHoc.root, "", "2026-2027", 0, 2, lopTheoKy);
-    assert(lopTheoKy.empty());
-    GiaiPhongMangKetQua(lopTheoKy);
+    int lopTheoKyCount = 0;
+    Loptinchi** lopTheoKy = LocLopTinChi(dsDocLai, duLieuDocLai.dsMonHoc.root, "", "2026-2027", 0, 1, lopTheoKyCount);
+    assert(lopTheoKyCount == 2 && lopTheoKy[0] == dsDocLai.nodes[0] && lopTheoKy[1] == dsDocLai.nodes[1]);
+    GiaiPhongMang(lopTheoKy, lopTheoKyCount);
+    lopTheoKy = LocLopTinChi(dsDocLai, duLieuDocLai.dsMonHoc.root, "", "2026-2027", 0, 2, lopTheoKyCount);
+    assert(lopTheoKyCount == 0);
+    GiaiPhongMang(lopTheoKy, lopTheoKyCount);
     assert(TimLopTinChi(dsDocLai, " 2026-2027 ", 1, " int100 ", 1) == dsDocLai.nodes[1]);
     assert(dsDocLai.daTaoTraCuu && dsDocLai.soLuongTraCuu == 3);
     assert(dsDocLai.dsTraCuu[0].node->dk.MASV == "SV01");
@@ -279,6 +296,43 @@ int main() {
     }
     assert(!DocDanhSachLopTinChi(fileLopTinChi.string(), dsDocLai, duLieuDocLai.dsMonHoc.root, loi));
     assert(loi.find(u8"Lỗi tại dòng 2:") == 0);
+    // Giữ mã đã cấp ngay cả khi danh sách không còn lớp nào.
+    {
+        std::ofstream tep(fileLopTinChi);
+        tep << "MA_TIEP_THEO|12\n";
+    }
+    assert(DocDanhSachLopTinChi(fileLopTinChi.string(), dsDocLai, duLieuDocLai.dsMonHoc.root, loi));
+    assert(dsDocLai.n == 0 && dsDocLai.maTiepTheo == 12);
+    assert(dsDocLai.daTaoTraCuu && dsDocLai.dsTraCuu == nullptr && dsDocLai.soLuongTraCuu == 0);
+    assert(ThemVaLuuLopTinChi(dsDocLai, duLieuDocLai.dsMonHoc.root, fileLopTinChi.string(),
+        duLieuDocLai.phienBanDuLieu, lopSauKhiXoa, loi));
+    assert(dsDocLai.nodes[0]->MALOPTC == 12);
+    assert(XoaVaLuuLopTinChi(dsDocLai, duLieuDocLai.dsMonHoc.root, fileLopTinChi.string(),
+        duLieuDocLai.phienBanDuLieu, 12, loi));
+    assert(DocDanhSachLopTinChi(fileLopTinChi.string(), dsDocLai, duLieuDocLai.dsMonHoc.root, loi));
+    assert(dsDocLai.n == 0 && dsDocLai.maTiepTheo == 13);
+
+    // Từ chối mã tiếp theo không hợp lệ hoặc nhỏ hơn mã lớp đã có.
+    {
+        std::ofstream tep(fileLopTinChi);
+        tep << "MA_TIEP_THEO|0\n";
+    }
+    assert(!DocDanhSachLopTinChi(fileLopTinChi.string(), dsDocLai, duLieuDocLai.dsMonHoc.root, loi));
+    {
+        std::ofstream tep(fileLopTinChi);
+        tep << "MA_TIEP_THEO|9\n9|INT100|2026-2027|1|1|1|50|0\n#\n";
+    }
+    assert(!DocDanhSachLopTinChi(fileLopTinChi.string(), dsDocLai, duLieuDocLai.dsMonHoc.root, loi));
+    assert(dsDocLai.n == 0 && !dsDocLai.daTaoTraCuu);
+
+    assert(ThemLopTinChi(dsDocLai, duLieuDocLai.dsMonHoc.root, lopSauKhiXoa, loi));
+    treeMH monConLop = TimMonHoc(duLieuDocLai.dsMonHoc.root, "INT100");
+    assert(monConLop->mh.soLopTinChi == 1);
+    monConLop->mh.soLopTinChi = 0;  // Giả lập biến đếm bị lệch.
+    GiaiPhongDanhSachLopTinChi(dsDocLai, duLieuDocLai.dsMonHoc.root);
+    GiaiPhongDanhSachLopTinChi(dsDocLai, duLieuDocLai.dsMonHoc.root);
+    assert(dsDocLai.n == 0 && monConLop->mh.soLopTinChi == 0);
+
     assert(!std::filesystem::exists("loptinchi_test_temp.txt"));
     assert(!std::filesystem::exists("loptinchi_test_backup.txt"));
     std::filesystem::remove(fileLopTinChi);

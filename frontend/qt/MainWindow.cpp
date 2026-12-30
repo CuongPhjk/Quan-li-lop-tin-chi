@@ -30,7 +30,8 @@ MainWindow::MainWindow(DS_LOP& dsLop, DS_LTC& dsLTC, DS_MON_HOC& dsMonHoc,
     add("score", scorePage_);
     add("report", new ReportPage(phienBan, dsLop, dsLTC, dsMonHoc.root, dsMonHoc.soMonHoc));
     showPage("dashboard");
-    if (!error.empty()) QMessageBox::warning(this, "Không thể đọc dữ liệu", QString::fromStdString(error));
+    if (!error.empty())
+        confirm(this, "Không thể đọc dữ liệu", QString::fromStdString(error), false, "Đóng", {});
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {

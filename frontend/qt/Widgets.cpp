@@ -1,6 +1,5 @@
 #include "Widgets.h"
 #include "PageStyles.h"
-#include <array>
 
 #include <QSvgRenderer>
 #include <QSvgWidget>
@@ -64,30 +63,6 @@ QFrame* card(const char* name) {
     return result;
 }
 
-QWidget* badge(const QString& text, const QString& tone, int minimum, bool credit) {
-    const QHash<QString, std::array<QString, 3>> colors{
-        {"green", {"#dcfce7", "#15803d", "#86efac"}},
-        {"yellow", {"#fef3c7", "#b45309", "#fcd34d"}},
-        {"red", {"#fee2e2", "#dc2626", "#fca5a5"}},
-        {"blue", {"#dbeafe", "#1d4ed8", "#93c5fd"}}
-    };
-    std::array<QString, 3> palette = colors.value(tone, colors["blue"]);
-    QWidget* widget = new QWidget;
-    QHBoxLayout* row = new QHBoxLayout(widget);
-    row->setContentsMargins(4, credit ? 3 : 2, 4, credit ? 3 : 2);
-    QLabel* value = label(text);
-    value->setAlignment(Qt::AlignCenter);
-    value->setMinimumWidth(minimum);
-    value->setFixedHeight(26);
-    value->setStyleSheet(QString("QLabel { color: %2; background: %1; border: 1px solid %3;"
-                                 "border-radius: 12px; padding: 1px %4px; font-size: 12px;"
-                                 "font-weight: 600; }").arg(palette[0], palette[1], palette[2]).arg(credit ? 10 : 8));
-    row->addStretch();
-    row->addWidget(value);
-    row->addStretch();
-    return widget;
-}
-
 void setInvalid(QWidget* widget, bool invalid) {
     widget->setProperty("invalid", invalid);
     widget->style()->unpolish(widget);
@@ -109,37 +84,17 @@ void applyTextValidator(QLineEdit* input) {
     input->setValidator(new TextInputValidator(input));
 }
 
-CampusBackground::CampusBackground(bool header)
-    : header_(header), image_(header ? ":/ptit/images/background1.png" : ":/ptit/images/background_bar.png") {}
-
-void CampusBackground::paintEvent(QPaintEvent* event) {
-    QFrame::paintEvent(event);
-    QPainter painter(this);
-    painter.setRenderHint(QPainter::SmoothPixmapTransform);
-    painter.fillRect(rect(), QColor(header_ ? "#f3f9fd" : "#123f68"));
-    if (!image_.isNull() && width() && height()) {
-        const double scale = qMax(double(width()) / image_.width(), double(height()) / image_.height());
-        const double w = width() / scale, h = height() / scale;
-        painter.drawPixmap(QRectF(rect()), image_, {(image_.width() - w) / 2,
-            (image_.height() - h) * (header_ ? .42 : .5), w, h});
-    }
-    if (header_) {
-        QLinearGradient fade(0, 0, width(), 0);
-        fade.setColorAt(0, QColor(243, 249, 253, 250));
-        fade.setColorAt(.35, QColor(243, 249, 253, 230));
-        fade.setColorAt(.7, QColor(243, 249, 253, 65));
-        fade.setColorAt(1, QColor(243, 249, 253, 30));
-        painter.fillRect(rect(), fade);
-    }
+QString soNhom(int nhom) {
+    return QString::number(nhom).rightJustified(2, '0');
 }
 
 SidebarNavButton::SidebarNavButton(const QString& text) : QPushButton(text) {
     setCheckable(true);
-    setFixedHeight(48);
+    setFixedHeight(46);
     setCursor(Qt::PointingHandCursor);
     setAttribute(Qt::WA_Hover);
-    setStyleSheet("font-family: \"Segoe UI\"; font-size: 14px; background: transparent; "
-                  "border: none; padding: 0; min-height: 48px; max-height: 48px;");
+    setStyleSheet("font-family: \"Segoe UI\"; font-size: 16px; font-weight: 600; background: transparent; "
+                  "border: none; padding: 0; min-height: 46px; max-height: 46px;");
 }
 void SidebarNavButton::enterEvent(QEnterEvent* event) { QPushButton::enterEvent(event); update(); }
 void SidebarNavButton::leaveEvent(QEvent* event) { QPushButton::leaveEvent(event); update(); }
@@ -156,38 +111,22 @@ void SidebarNavButton::paintEvent(QPaintEvent*) {
     QRectF bounds = QRectF(rect()).adjusted(1, 1, -1, -1);
     const bool selected = isChecked();
     if (selected || isDown()) {
-        QLinearGradient fill(0, 0, width(), height());
-        fill.setColorAt(0, QColor(isDown() ? "#087acf" : "#159dff"));
-        fill.setColorAt(1, QColor("#086bd8"));
-        painter.setBrush(fill);
-        painter.setPen(QPen(QColor("#42afff"), 1));
-        painter.drawRoundedRect(bounds, 7, 7);
+        painter.fillRect(rect(), QColor(isDown() ? "#0847a7" : "#0756db"));
     } else if (underMouse()) {
-        painter.setBrush(QColor(29, 133, 236, 95));
-        painter.setPen(QPen(QColor(110, 192, 255, 90), 1));
-        painter.drawRoundedRect(bounds, 7, 7);
+        painter.fillRect(rect(), QColor("#163660"));
     }
-    if (selected) {
-        painter.setPen(Qt::NoPen);
-        for (QPoint glow : {QPoint(9, 30), QPoint(6, 65), QPoint(3, 255)}) {
-            painter.setBrush(QColor(185, 239, 255, glow.y()));
-            painter.drawRoundedRect(QRectF(3, 10, glow.x(), height() - 20), 1.5, 1.5);
-        }
-        painter.setPen(QPen(QColor("#e8f7ff"), 1.7, Qt::SolidLine, Qt::RoundCap));
-        double x = width() - 18, y = height() / 2.;
-        painter.drawLine(QPointF(x - 3, y - 4), QPointF(x + 1, y));
-        painter.drawLine(QPointF(x + 1, y), QPointF(x - 3, y + 4));
-    }
-    icon().paint(&painter, 14, (height() - 25) / 2, 25, 25);
-    QFont type = font();
-    type.setBold(selected);
+    const int size = iconSize().width();
+    icon().paint(&painter, 16, (height() - size) / 2, size, size);
+    QFont type("Segoe UI");
+    type.setPixelSize(16);
+    type.setWeight(selected ? QFont::Bold : QFont::DemiBold);
     painter.setFont(type);
-    painter.setPen(QColor(selected ? "#ffffff" : "#dcecff"));
-    painter.drawText(QRectF(53, 0, width() - 80, height()), Qt::AlignLeft | Qt::AlignVCenter, text());
+    painter.setPen(QColor("#f8fbff"));
+    painter.drawText(QRectF(55, 0, width() - 59, height()), Qt::AlignLeft | Qt::AlignVCenter, text());
     if (hasFocus() && keyboardFocus_) {
         painter.setBrush(Qt::NoBrush);
         painter.setPen(QPen(QColor("#c4e8ff"), 1, Qt::DotLine));
-        painter.drawRoundedRect(bounds.adjusted(3, 3, -3, -3), 5, 5);
+        painter.drawRect(bounds.adjusted(3, 3, -3, -3));
     }
 }
 
@@ -195,8 +134,12 @@ Table::Table(std::initializer_list<QString> headers, const QString& empty, const
     : QTableWidget(0, static_cast<int>(headers.size())), empty_(label(empty, emptyName)) {
     setHeaders(headers);
     verticalHeader()->hide();
-    verticalHeader()->setDefaultSectionSize(38);
+    verticalHeader()->setDefaultSectionSize(33);
+    horizontalHeader()->setFixedHeight(38);
     horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    setWordWrap(false);
+    setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+    setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     setEditTriggers(NoEditTriggers);
     setSelectionBehavior(SelectRows);
     setSelectionMode(SingleSelection);
@@ -209,7 +152,6 @@ Table::Table(std::initializer_list<QString> headers, const QString& empty, const
 void Table::resizeEvent(QResizeEvent* event) {
     QTableWidget::resizeEvent(event);
     empty_->setGeometry(viewport()->rect());
-    if (pageCapacity_) fitPageRows(pageCapacity_, preferredHeight_);
 }
 void Table::clearRows() { setRowCount(0); }
 void Table::setHeaders(const QString headers[], int count) {
@@ -235,9 +177,23 @@ int Table::addRow(const QString values[], int count, std::initializer_list<int> 
         item->setFlags(item->flags() & ~Qt::ItemIsEditable);
         setItem(row, i, item);
     }
-    setRowHeight(row, 38);
     return row;
 }
+void Table::setStatus(int row, int column, const QString& text, bool active) {
+    QTableWidgetItem* status = item(row, column);
+    if (!status) {
+        status = new QTableWidgetItem;
+        status->setFlags(status->flags() & ~Qt::ItemIsEditable);
+        setItem(row, column, status);
+    }
+    status->setText(text);
+    status->setTextAlignment(Qt::AlignCenter);
+    status->setForeground(QColor(active ? "#078232" : "#db2437"));
+    QFont emphasis = font();
+    emphasis.setBold(true);
+    status->setFont(emphasis);
+}
+
 void Table::finishRows() { empty_->setVisible(rowCount() == 0); empty_->raise(); }
 void Table::fixedColumn(int column, int width) {
     horizontalHeader()->setSectionResizeMode(column, QHeaderView::Fixed);
@@ -348,33 +304,17 @@ void EditorPanel::hideEvent(QHideEvent* event) { closePanel(true); QWidget::hide
 namespace {
 QWidget* brand() {
     QWidget* block = new QWidget;
-    block->setFixedHeight(170);
-    QVBoxLayout* layout = new QVBoxLayout(block);
-    layout->setContentsMargins(14, 8, 8, 6);
-    layout->setSpacing(4);
-    QLabel* logo = label({});
-    logo->setFixedSize(58, 74);
-    QPixmap pixmap(":/ptit/images/ptit_logo.png");
-    if (!pixmap.isNull()) {
-        int w = pixmap.width(), h = pixmap.height();
-        pixmap = pixmap.copy(qRound(w*.312), qRound(h*.235), qRound(w*.372), qRound(h*.468));
-        pixmap.setMask(pixmap.createMaskFromColor(Qt::white, Qt::MaskInColor));
-        logo->setPixmap(pixmap.scaled(58, 74, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    }
-    layout->addWidget(logo, 0, Qt::AlignLeft);
-    QLabel* title = label("QUẢN LÝ TÍN CHỈ\nVÀ SINH VIÊN", "brandSubtitle");
-    title->setStyleSheet("color: #e0f1ff; background: transparent; border: none; font-family: \"Segoe UI\";"
-                         "font-size: 13px; font-weight: 700;");
-    layout->addWidget(title);
-    QLabel* english = label("Posts and Telecommunications\nInstitute of Technology", "brandEnglish");
-    english->setStyleSheet("color: #7eb9df; background: transparent; border: none; font-family: \"Segoe UI\";"
-                           "font-size: 9px; font-weight: 400;");
-    layout->addWidget(english);
-    layout->addStretch();
+    block->setFixedHeight(84);
+    QHBoxLayout* row = new QHBoxLayout(block);
+    row->setContentsMargins(14, 6, 10, 9);
+    row->setSpacing(10);
+    QLabel* logo = label("PTIT", "brandWordmark");
+    row->addWidget(logo);
     QFrame* separator = new QFrame;
-    separator->setFixedHeight(1);
-    separator->setStyleSheet("background: rgba(157, 210, 255, 100); border: none;");
-    layout->addWidget(separator);
+    separator->setFixedSize(1, 28);
+    separator->setStyleSheet("background: #7185a5; border: none;");
+    row->addWidget(separator);
+    row->addWidget(label("QUẢN LÝ\nTÍN CHỈ", "brandSubtitle"), 1);
     return block;
 }
 }
@@ -386,53 +326,44 @@ Page::Page(const PhienBanDuLieu& versions, unsigned dependencies, bool dashboard
     QHBoxLayout* root = new QHBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
-    CampusBackground* sidebar = new CampusBackground;
-    sidebar->setObjectName(dashboard ? "dashboardSidebar" : "subjectSidebar");
-    sidebar->setFixedWidth(210);
+    QFrame* sidebar = card(dashboard ? "dashboardSidebar" : "subjectSidebar");
+    sidebar->setFixedWidth(198);
     QVBoxLayout* navigation = new QVBoxLayout(sidebar);
-    navigation->setContentsMargins(10, 8, 10, 16);
-    navigation->setSpacing(7);
+    navigation->setContentsMargins(0, 0, 0, 0);
+    navigation->setSpacing(0);
     navigation->addWidget(brand());
     const char* entries[][3] = {
-        {"dashboard", "home.svg", "Trang chủ"}, {"student", "class.svg", "Lớp & Sinh viên"},
-        {"subject", "subject.svg", "Môn học"}, {"credit_class", "credit_class.svg", "Lớp tín chỉ"},
-        {"registration", "registration.svg", "Đăng ký học"}, {"score", "score.svg", "Nhập điểm"},
-        {"report", "file_text.svg", "Báo cáo"}
+        {"dashboard", "home.svg", "Trang chủ"},
+        {"student", "erp_users.svg", "Lớp & Sinh viên"},
+        {"subject", "erp_book.svg", "Môn học"},
+        {"credit_class", "erp_graduation.svg", "Lớp tín chỉ"},
+        {"registration", "erp_calendar.svg", "Đăng ký học"},
+        {"score", "erp_pencil.svg", "Nhập điểm"},
+        {"report", "erp_chart.svg", "Báo cáo"}
     };
-    const int count = sizeof(entries) / sizeof(entries[0]);
-    for (int i = 0; i < count; ++i) {
-        const char* const* entry = entries[i];
+    for (const auto& entry : entries) {
         QString id = entry[0];
         SidebarNavButton* nav = new SidebarNavButton(entry[2]);
         nav->setObjectName(dashboard ? "sidebarNavButton" : "subjectNavButton");
         nav->setProperty("pageId", id);
-        nav->setIcon(QIcon(iconPixmap(entry[1], "#ffffff", 25)));
-        nav->setIconSize({25, 25});
+        nav->setIcon(QIcon(iconPixmap(entry[1], "#f8fbff", 24)));
+        nav->setIconSize({24, 24});
         connect(nav, &QPushButton::clicked, this, [this, id] { select(id); emit navigationRequested(id); });
         navigation->addWidget(nav);
     }
     navigation->addStretch();
-    if (dashboard) {
-        QFrame* line = new QFrame;
-        line->setFixedHeight(1);
-        line->setStyleSheet("background: #6690b1; border: none;");
-        navigation->addWidget(line);
-    }
     root->addWidget(sidebar);
     QWidget* right = new QWidget;
     right->setObjectName(dashboard ? "dashboardRight" : "subjectRight");
     mainColumn = new QVBoxLayout(right);
     mainColumn->setContentsMargins(0, 0, 0, 0);
     mainColumn->setSpacing(0);
-    CampusBackground* top = new CampusBackground(true);
-    top->setObjectName("topbar");
-    top->setFixedHeight(56);
+    QFrame* top = card("topbar");
+    top->setFixedHeight(50);
     QHBoxLayout* bar = new QHBoxLayout(top);
     bar->setContentsMargins(16, 8, 16, 8);
     bar->addWidget(label("PTIT - HỆ THỐNG QUẢN LÝ ĐÀO TẠO", "topbarTitle"));
     bar->addStretch();
-    top->setStyleSheet("QFrame#topbar { background: transparent; border: none; }"
-                      "QLabel#topbarTitle { background: transparent; color: #12345b; font-size: 21px; font-weight: 700; }");
     mainColumn->addWidget(top);
     QScrollArea* scroll = new QScrollArea;
     scroll->setObjectName(dashboard ? "dashboardScroll" : "subjectScroll");
@@ -442,13 +373,13 @@ Page::Page(const PhienBanDuLieu& versions, unsigned dependencies, bool dashboard
     QWidget* content = new QWidget;
     content->setObjectName(dashboard ? "dashboardContent" : "subjectContent");
     body = new QVBoxLayout(content);
-    body->setContentsMargins(14, 12, 14, 14);
-    body->setSpacing(dashboard ? 15 : 10);
+    body->setContentsMargins(12, 10, 12, 8);
+    body->setSpacing(8);
     scroll->setWidget(content);
     if (dashboard) mainColumn->addWidget(scroll, 1);
     else { editor = new EditorPanel(scroll); mainColumn->addWidget(editor, 1); }
     root->addWidget(right, 1);
-    setStyleSheet(QString::fromUtf8(dashboard ? PageStyles::dashboard : PageStyles::subject));
+    setStyleSheet(QString::fromUtf8(PageStyles::erp));
 }
 bool Page::needsRefresh() const {
     return needsRefresh(dependencies_);
@@ -476,35 +407,40 @@ void Page::select(const QString& id) {
 }
 
 int confirm(QWidget* parent, const QString& title, const QString& message,
-            const QString& confirmText, const QString& cancelText, int cancelResult, QWidget* content) {
+            bool destructive, const QString& confirmText, const QString& cancelText,
+            int cancelResult, QWidget* content) {
     QDialog dialog(parent);
     dialog.setWindowTitle(title);
-    dialog.setObjectName("confirmDialog");
-    dialog.setModal(true);
-    if (content) dialog.resize(680, 440);
-    else dialog.setFixedSize(420, 210);
-    dialog.setStyleSheet(QString::fromUtf8(PageStyles::confirm_dialog));
+    dialog.setObjectName("erpDialog");
+    dialog.setStyleSheet(QString::fromUtf8(PageStyles::erp));
+    if (content) dialog.resize(720, 420);
+    else dialog.setFixedWidth(450);
+
     QVBoxLayout* layout = new QVBoxLayout(&dialog);
-    layout->setContentsMargins(30, 25, 30, 25);
-    layout->setSpacing(20);
-    QLabel* icon = label("⚠", "confirmIcon");
-    icon->setAlignment(Qt::AlignCenter);
-    layout->addWidget(icon);
-    QLabel* text = label(message, "confirmMessage");
+    layout->setContentsMargins(18, 16, 18, 16);
+    layout->setSpacing(12);
+    layout->addWidget(label(title, "dialogTitle"));
+    QLabel* text = label(message, "dialogMessage");
+    text->setTextFormat(Qt::PlainText);
     text->setWordWrap(true);
-    text->setAlignment(Qt::AlignCenter);
     layout->addWidget(text);
     if (content) layout->addWidget(content, 1);
-    else layout->addStretch();
+
     QHBoxLayout* actions = new QHBoxLayout;
     actions->addStretch();
-    QPushButton* cancel = button(cancelText, "cancelButton");
-    QPushButton* accept = button(confirmText, "confirmButton");
-    QObject::connect(cancel, &QPushButton::clicked, &dialog, [&dialog, cancelResult] { dialog.done(cancelResult); });
+    QPushButton* accept = button(confirmText, destructive ? "dangerButton" : "primaryButton");
+    if (!cancelText.isEmpty()) {
+        QPushButton* cancel = button(cancelText, "secondaryButton");
+        QObject::connect(cancel, &QPushButton::clicked, &dialog, [&dialog, cancelResult] { dialog.done(cancelResult); });
+        actions->addWidget(cancel);
+        cancel->setDefault(destructive);
+        if (destructive) cancel->setFocus();
+    }
     QObject::connect(accept, &QPushButton::clicked, &dialog, &QDialog::accept);
-    actions->addWidget(cancel);
     actions->addWidget(accept);
     layout->addLayout(actions);
+    if (!destructive) accept->setDefault(true);
+    if (!content) dialog.setFixedHeight(layout->totalHeightForWidth(dialog.width()));
     return dialog.exec();
 }
 
@@ -564,14 +500,4 @@ void InlineNotice::hideEvent(QHideEvent* event) {
     banner_->hide();
     progress_ = 0;
     QWidget::hideEvent(event);
-}
-
-void Table::fitPageRows(int capacity, int preferredHeight) {
-    pageCapacity_ = capacity;
-    preferredHeight_ = preferredHeight;
-    int minimum = capacity * 32 + horizontalHeader()->height() + 2 * frameWidth();
-    if (horizontalScrollBar()->isVisible()) minimum += horizontalScrollBar()->height();
-    if (minimumHeight() != minimum) setMinimumHeight(minimum);
-    const int rowHeight = qBound(32, viewport()->height() / capacity, preferredHeight);
-    for (int row = 0; row < rowCount(); ++row) if (this->rowHeight(row) != rowHeight) setRowHeight(row, rowHeight);
 }

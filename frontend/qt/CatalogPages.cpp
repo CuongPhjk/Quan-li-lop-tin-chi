@@ -12,7 +12,7 @@ int selectedOrder(const QComboBox* combo) {
 QVBoxLayout* column(QWidget* parent, int margin = 12, int y = 10) {
     QVBoxLayout* result = new QVBoxLayout(parent);
     result->setContentsMargins(margin, y, margin, y);
-    result->setSpacing(10);
+    result->setSpacing(8);
     return result;
 }
 QHBoxLayout* toolbar(QWidget* frame) {
@@ -20,14 +20,6 @@ QHBoxLayout* toolbar(QWidget* frame) {
     layout->setContentsMargins(12, 10, 12, 10);
     layout->setSpacing(10);
     return layout;
-}
-QFrame* info(const QString& message) {
-    QFrame* result = card("infoBanner");
-    QHBoxLayout* row = new QHBoxLayout(result);
-    row->setContentsMargins(12, 7, 12, 7);
-    row->addWidget(iconLabel("info.svg", "#278df0", 24));
-    row->addWidget(label(message), 1);
-    return result;
 }
 QLineEdit* searchInput(const QString& hint) {
     QLineEdit* input = new QLineEdit;
@@ -37,12 +29,6 @@ QLineEdit* searchInput(const QString& hint) {
     input->setClearButtonEnabled(true);
     applyTextValidator(input);
     return input;
-}
-QWidget* divider() {
-    QFrame* line = new QFrame;
-    line->setFixedSize(1, 42);
-    line->setStyleSheet("background: #d8e2ef; border: none;");
-    return line;
 }
 QPushButton* addButton(const QString& caption) {
     QPushButton* result = button(caption, "primaryButton");
@@ -61,7 +47,7 @@ QWidget* rowActions(QWidget* parent, const QString& editText, const QString& del
     QPushButton* drop = button({}, "tableActionButton");
     change->setToolTip(editText);
     drop->setToolTip(deleteText);
-    change->setIcon(QIcon(iconPixmap("edit.svg", "#27466f", 19)));
+    change->setIcon(QIcon(iconPixmap("edit.svg", "#0756db", 19)));
     drop->setIcon(QIcon(iconPixmap("delete.svg", "#ef233c", 19)));
     for (QPushButton* action : {change, drop}) {
         action->setFixedSize(28, 28);
@@ -74,14 +60,41 @@ QWidget* rowActions(QWidget* parent, const QString& editText, const QString& del
     return widget;
 }
 template<class Add>
-void fillOptions(QComboBox* combo, Add addOptions) {
+void fillOptions(QComboBox* combo, QVariant& applied, const QString& prefix, Add addOptions) {
     const QVariant selected = combo->currentData();
     const QSignalBlocker guard(combo);
     combo->clear();
-    combo->addItem("Tất cả");
+    combo->addItem(prefix + ": Tất cả");
     addOptions(*combo);
     combo->setCurrentIndex(qMax(0, combo->findData(selected)));
+    if (applied.isValid() && combo->findData(applied) < 0) applied.clear();
 }
+class CreditClassTable : public Table {
+public:
+    CreditClassTable()
+        : Table({"Mã LTC", "Mã MH", "Tên môn học", "Niên khóa", "Học kỳ", "Nhóm",
+                 "Tối thiểu", "Tối đa", "Trạng thái", "Thao tác"}, "Chưa có dữ liệu") {
+        setObjectName("creditClassTable");
+        horizontalHeaderItem(2)->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        horizontalHeader()->setMinimumSectionSize(48);
+        for (int col = 0; col < columnCount(); ++col) {
+            if (col != 2) horizontalHeader()->setSectionResizeMode(col, QHeaderView::Fixed);
+        }
+        horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
+    }
+protected:
+    void resizeEvent(QResizeEvent* event) override {
+        Table::resizeEvent(event);
+        const int preferred[] = {90, 96, 0, 120, 100, 99, 100, 90, 120, 113};
+        const int minimum[] = {62, 80, 0, 97, 88, 88, 76, 61, 92, 78};
+        for (int col = 0; col < columnCount(); ++col) {
+            if (col == 2) continue;
+            int width = qMax(minimum[col], preferred[col] * viewport()->width() / 1310);
+            if (columnWidth(col) != width) setColumnWidth(col, width);
+        }
+    }
+};
+
 void pagination(QWidget* parent, QHBoxLayout* layout, int page, int count, std::function<void(int)> select) {
     while (QLayoutItem* item = layout->takeAt(0)) {
         item->widget()->hide();
@@ -115,7 +128,6 @@ CatalogPage::CatalogPage(PhienBanDuLieu& versions, Kind kind, DS_LOP& dsLop, DS_
       tenFileLopTinChi_(tenFileLopTinChi),
       phienBan_(versions) {
     if (kind != Subject) {
-        setStyleSheet(styleSheet() + QString::fromUtf8(PageStyles::catalog_buttons));
         stack_ = new QStackedWidget;
         if (kind == CreditClass) {
             notice_ = new NotificationBanner;
@@ -127,7 +139,7 @@ CatalogPage::CatalogPage(PhienBanDuLieu& versions, Kind kind, DS_LOP& dsLop, DS_
     if (!stack_) body->addWidget(listView, 1);
     else {
         stack_->addWidget(listView);
-        QWidget* detailView = kind_ == CreditClass ? static_cast<QWidget*>(card()) : new QWidget;
+        QWidget* detailView = new QWidget;
         buildDetail(detailView);
         stack_->addWidget(detailView);
         body->addWidget(stack_, 1);
@@ -136,24 +148,26 @@ CatalogPage::CatalogPage(PhienBanDuLieu& versions, Kind kind, DS_LOP& dsLop, DS_
 }
 
 CatalogPage::~CatalogPage() {
-    GiaiPhongMangKetQua(subjectRows_);
-    GiaiPhongMangKetQua(creditRows_);
-    GiaiPhongMangKetQua(classRows_);
-    GiaiPhongMangKetQua(studentRows_);
+    GiaiPhongMang(subjectRows_, subjectCount_);
+    GiaiPhongMang(creditRows_, creditCount_);
+    GiaiPhongMang(classRows_, classCount_);
+    GiaiPhongMang(studentRows_, studentCount_);
 }
 
 void CatalogPage::buildList(QWidget* view) {
+    const bool credit = kind_ == CreditClass;
     QVBoxLayout* layout = column(view, 0, 0);
-    QFrame* filters = card();
+    QFrame* filters = card("toolbar");
     QHBoxLayout* controls = toolbar(filters);
+    controls->setContentsMargins(6, 6, 6, 6);
+    controls->setSpacing(8);
     search_ = searchInput(kind_ == Subject ? "Tìm theo mã hoặc tên môn học..."
         : kind_ == CreditClass ? "Tìm mã lớp, mã hoặc tên môn..." : "Tìm theo mã lớp hoặc tên lớp...");
-    QWidget* searchField = field("Tìm kiếm", search_);
-    if (kind_ != Student) searchField->setMinimumWidth(170);
-    controls->addWidget(searchField, kind_ == Student ? 1 : 2);
-    QPushButton* searchButton = button("Tìm kiếm", "primaryButton", "search.svg");
-    if (kind_ == Student) searchButton->setIconSize({16, 16});
-    controls->addWidget(searchButton, 0, Qt::AlignBottom);
+    search_->setMinimumWidth(credit ? 138 : 160);
+    search_->addAction(QIcon(iconPixmap("search.svg", "#435570", 18)), QLineEdit::LeadingPosition);
+    controls->addWidget(search_, 2);
+    QPushButton* searchButton = button("Tìm kiếm", "primaryButton");
+    controls->addWidget(searchButton);
     auto submit = [this] {
         const QString query = search_->text().trimmed();
         if (query.isEmpty()) {
@@ -187,11 +201,20 @@ void CatalogPage::buildList(QWidget* view) {
         filterCount_ = kind_ == Subject ? 2 : 3;
         for (int i = 0; i < filterCount_; ++i) {
             QComboBox* combo = new QComboBox;
-            combo->addItem("Tất cả");
-            if (kind_ == Subject) for (int value = 0; value <= 10; ++value) combo->addItem(n(value), value);
-            if (kind_ == CreditClass && i == 2) for (int value = 1; value <= 3; ++value) combo->addItem(n(value), value);
+            combo->addItem(labels[i] + ": Tất cả");
+            if (kind_ == Subject) {
+                for (int value = i == 0 ? 1 : 0; value <= 20; ++value)
+                    combo->addItem(labels[i] + ": " + n(value), value);
+            }
+            if (credit && i == 2) {
+                for (int value = 1; value <= 3; ++value) combo->addItem("Học kỳ: " + n(value), value);
+            }
             filterBoxes_[i] = combo;
-            controls->addWidget(field(labels[i], combo), 1);
+            combo->setAccessibleName(labels[i]);
+            combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+            const int creditWidths[] = {175, 148, 154};
+            combo->setMinimumWidth(credit ? creditWidths[i] : 174);
+            controls->addWidget(combo, 1);
         }
         QPushButton* apply = button("Lọc", "primaryButton");
         controls->addWidget(apply, 0, Qt::AlignBottom);
@@ -202,35 +225,36 @@ void CatalogPage::buildList(QWidget* view) {
             rebuild(false, true);
         });
     }
-    if (kind_ != CreditClass) {
-        controls->addWidget(divider());
-        QPushButton* add = addButton(kind_ == Subject ? "Thêm môn học" : "Thêm lớp");
-        if (kind_ == Student) add->setIconSize({16, 16});
-        controls->addWidget(add, 0, Qt::AlignBottom);
-        connect(add, &QPushButton::clicked, this, &CatalogPage::openAdd);
-    }
     layout->addWidget(filters);
     if (kind_ != CreditClass) {
         notice_ = new NotificationBanner;
         layout->addWidget(notice_);
     }
-    QFrame* panel = card();
-    QVBoxLayout* listing = column(panel);
+    QFrame* panel = card("listPanel");
+    QVBoxLayout* listing = column(panel, 0, 0);
+    listing->setSpacing(6);
     QHBoxLayout* heading = new QHBoxLayout;
     const QString headingText = kind_ == Subject ? "Danh sách môn học"
         : kind_ == CreditClass ? "Danh sách lớp tín chỉ" : "Danh sách lớp";
-    heading->addWidget(label(headingText, "sectionTitle"));
+    heading->addWidget(label(headingText, "pageTitle"));
     heading->addStretch();
     if (kind_ == Subject) {
-        heading->addWidget(label("Thứ tự:"));
         sort_ = new QComboBox;
+        sort_->setAccessibleName("Thứ tự");
         sort_->addItems({"Mã môn A → Z", "Tên môn A → Z", "Tên môn Z → A"});
         heading->addWidget(sort_);
         connect(sort_, &QComboBox::currentIndexChanged, this, [this] { rebuild(false, true); });
-        table_ = new Table({"STT", "Mã môn học", "Tên môn học", "Tín chỉ lý thuyết", "Tín chỉ thực hành", "Tổng tín chỉ", "Thao tác"}, "Chưa có dữ liệu");
-        table_->fixedColumn(0, 65);
-        table_->fixedColumn(1, 125);
-        table_->fixedColumn(6, 135);
+        QPushButton* add = addButton("Thêm môn học");
+        heading->addWidget(add);
+        connect(add, &QPushButton::clicked, this, &CatalogPage::openAdd);
+        table_ = new Table({"STT", "Mã môn học", "Tên môn học", "TC lý thuyết", "TC thực hành", "Tổng TC", "Thao tác"}, "Chưa có dữ liệu");
+        for (QPoint pair : {QPoint(0, 62), QPoint(1, 112), QPoint(3, 112),
+                           QPoint(4, 114), QPoint(5, 88), QPoint(6, 100)}) {
+            table_->fixedColumn(pair.x(), pair.y());
+        }
+        table_->horizontalHeaderItem(3)->setToolTip("Tín chỉ lý thuyết");
+        table_->horizontalHeaderItem(4)->setToolTip("Tín chỉ thực hành");
+        table_->horizontalHeaderItem(5)->setToolTip("Tổng số tín chỉ");
     } else if (kind_ == CreditClass) {
         QPushButton* cancel = button("Hủy lớp thiếu sĩ số", "secondaryButton");
         QPushButton* add = addButton("Mở lớp tín chỉ");
@@ -238,29 +262,24 @@ void CatalogPage::buildList(QWidget* view) {
         heading->addWidget(add);
         connect(cancel, &QPushButton::clicked, this, &CatalogPage::cancelUnderfilled);
         connect(add, &QPushButton::clicked, this, &CatalogPage::openAdd);
-        table_ = new Table({"Mã LTC", "Mã MH", "Tên môn học", "Niên khóa", "Học kỳ", "Nhóm", "Tối thiểu", "Tối đa", "Trạng thái", "Thao tác"}, "Chưa có dữ liệu");
-        for (QPoint pair : {QPoint(0,58), QPoint(1,68), QPoint(3,91), QPoint(4,56), QPoint(5,52), QPoint(6,67), QPoint(7,55), QPoint(8,96), QPoint(9,76)})
-            table_->fixedColumn(pair.x(), pair.y());
+        table_ = new CreditClassTable;
     } else {
+        QPushButton* add = addButton("Thêm lớp");
+        heading->addWidget(add);
+        connect(add, &QPushButton::clicked, this, &CatalogPage::openAdd);
         table_ = new Table({"STT", "Mã lớp", "Tên lớp", "Số sinh viên", "Thao tác"}, "Chưa có dữ liệu");
         for (QPoint pair : {QPoint(0,65), QPoint(1,160), QPoint(3,140), QPoint(4,135)})
             table_->fixedColumn(pair.x(), pair.y());
     }
-    listing->addLayout(heading);
+    layout->insertLayout(0, heading);
     table_->setFocusPolicy(Qt::NoFocus);
     table_->setMinimumHeight(280);
-    if (kind_ == Student) {
-        table_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        table_->fitPageRows(15, 37);
-    }
     listing->addWidget(table_, 1);
     connect(table_, &QTableWidget::cellDoubleClicked, this, [this](int row, int col) {
         if (kind_ == Student && table_->item(row, 1)) openDetail(table_->item(row, 1)->text());
         if (kind_ == CreditClass && col != table_->columnCount() - 1 && table_->item(row, 0)) openDetail(table_->item(row, 0)->text());
     });
-    if (kind_ == Subject) listing->addWidget(info("<b>Lưu ý:</b> Không thể xóa môn học đã được sử dụng trong một lớp tín chỉ. Vui lòng kiểm tra trước khi thực hiện."));
-    else if (kind_ == CreditClass) listing->addWidget(info("<b>Lưu ý:</b> Không thể xóa lớp tín chỉ đã có sinh viên đăng ký."));
-    else listing->addWidget(label("Nhấp đúp vào một lớp để xem và quản lý sinh viên", "rangeLabel"));
+    if (kind_ == Student) table_->setToolTip("Nhấp đúp vào một lớp để xem danh sách sinh viên.");
     QHBoxLayout* footer = new QHBoxLayout;
     range_ = label({}, "rangeLabel");
     footer->addWidget(range_);
@@ -273,49 +292,40 @@ void CatalogPage::buildList(QWidget* view) {
 }
 
 void CatalogPage::buildDetail(QWidget* view) {
-    QVBoxLayout* layout = kind_ == Student ? column(view, 0, 0) : column(view);
+    QVBoxLayout* layout = column(view, 0, 0);
+    QHBoxLayout* heading = new QHBoxLayout;
+    QVBoxLayout* titles = new QVBoxLayout;
+    titles->setSpacing(3);
+    detailTitle_ = label(kind_ == Student ? "Danh sách sinh viên" : "Danh sách sinh viên đăng ký", "pageTitle");
+    detailTitle_->setWordWrap(true);
+    detailSubtitle_ = label({}, "rangeLabel");
+    detailSubtitle_->setWordWrap(true);
+    titles->addWidget(detailTitle_);
+    titles->addWidget(detailSubtitle_);
+    heading->addLayout(titles, 1);
+    if (kind_ == Student) {
+        QPushButton* add = addButton("Thêm sinh viên");
+        add->setIconSize({16, 16});
+        heading->addWidget(add, 0, Qt::AlignTop);
+        connect(add, &QPushButton::clicked, this, [this] { openForm(Person); });
+    }
+    layout->addLayout(heading);
+    if (kind_ == Student) {
+        detailNotice_ = new NotificationBanner;
+        layout->addWidget(detailNotice_);
+    }
+
+    QFrame* filters = card("toolbar");
+    QHBoxLayout* searchRow = toolbar(filters);
+    searchRow->setContentsMargins(6, 6, 6, 6);
     QPushButton* back = button(kind_ == Student ? "Quay lại danh sách lớp" : "Quay lại danh sách lớp tín chỉ", "secondaryButton");
     connect(back, &QPushButton::clicked, this, [this] {
         stack_->setCurrentIndex(0);
-        if (kind_ == Student) {
-            editor->closePanel(true);
-        }
+        if (kind_ == Student) editor->closePanel(true);
         detailCode_.clear();
         refresh();
     });
-    detailTitle_ = label(kind_ == Student ? "Danh sách sinh viên" : "Danh sách sinh viên đăng ký", "sectionTitle");
-    detailSubtitle_ = label({}, "rangeLabel");
-    if (kind_ == CreditClass) detailSubtitle_->setWordWrap(true);
-    QVBoxLayout* listing = layout;
-    if (kind_ == Student) {
-        QFrame* tools = card();
-        QHBoxLayout* controls = toolbar(tools);
-        controls->addWidget(back);
-        QVBoxLayout* titles = new QVBoxLayout;
-        titles->addWidget(detailTitle_);
-        titles->addWidget(detailSubtitle_);
-        controls->addLayout(titles);
-        controls->addStretch();
-        QPushButton* add = addButton("Thêm sinh viên");
-        add->setIconSize({16, 16});
-        controls->addWidget(add);
-        connect(add, &QPushButton::clicked, this, [this] { openForm(Person); });
-        layout->addWidget(tools);
-        detailNotice_ = new NotificationBanner;
-        layout->addWidget(detailNotice_);
-        QFrame* panel = card();
-        listing = column(panel);
-        layout->addWidget(panel, 1);
-    } else {
-        QHBoxLayout* controls = new QHBoxLayout;
-        controls->addWidget(back);
-        controls->addStretch();
-        layout->addLayout(controls);
-        layout->addWidget(detailTitle_);
-        layout->addWidget(detailSubtitle_);
-    }
-    QHBoxLayout* searchRow = new QHBoxLayout;
-    if (kind_ == CreditClass) searchRow->setSpacing(10);
+    searchRow->addWidget(back);
     detailSearch_ = searchInput("Tìm theo mã sinh viên hoặc tên...");
     searchRow->addWidget(detailSearch_, 1);
     QPushButton* find = button("Tìm kiếm", "primaryButton", "search.svg");
@@ -325,14 +335,13 @@ void CatalogPage::buildDetail(QWidget* view) {
         rebuild(true, true);
     });
     if (kind_ == Student) {
-        searchRow->addWidget(label("Thứ tự:"));
+        searchRow->addWidget(label("Thứ tự", "filterLabel"));
         detailSort_ = new QComboBox;
         detailSort_->addItems({"Tên A → Z", "Mã SV A → Z", "Mã SV Z → A"});
         detailSort_->setMinimumContentsLength(16);
         searchRow->addWidget(detailSort_);
         connect(detailSort_, &QComboBox::currentIndexChanged, this, [this] { rebuild(true, true); });
         detailTable_ = new Table({"STT", "Mã sinh viên", "Họ", "Tên", "Giới tính", "Số điện thoại", "Thao tác"});
-        detailTable_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         detailTable_->setMinimumHeight(280);
         detailTable_->setFocusPolicy(Qt::NoFocus);
         for (QPoint pair : {QPoint(0,58), QPoint(1,145), QPoint(3,100), QPoint(4,95), QPoint(5,145), QPoint(6,125)})
@@ -342,9 +351,8 @@ void CatalogPage::buildDetail(QWidget* view) {
         detailTable_->fixedColumn(0, 160);
         detailTable_->fixedColumn(2, 160);
     }
-    listing->addLayout(searchRow);
-    listing->addWidget(detailTable_, 1);
-    if (kind_ == Student) listing->addWidget(info("Chọn thứ tự theo tên hoặc mã sinh viên ở phía trên."));
+    layout->addWidget(filters);
+    layout->addWidget(detailTable_, 1);
     QHBoxLayout* footer = new QHBoxLayout;
     detailRange_ = label(kind_ == Student ? "Hiển thị 0 sinh viên" : "", "rangeLabel");
     footer->addWidget(detailRange_);
@@ -354,7 +362,7 @@ void CatalogPage::buildDetail(QWidget* view) {
         detailPager_->setSpacing(5);
         footer->addLayout(detailPager_);
     }
-    listing->addLayout(footer);
+    layout->addLayout(footer);
 }
 
 void CatalogPage::refresh() {
@@ -370,17 +378,17 @@ void CatalogPage::refresh() {
         return;
     }
     if (kind_ == CreditClass) {
-        fillOptions(filterBoxes_[0], [this](QComboBox& box) {
-            MangKetQua<string> years;
-            LayNienKhoa(dsLTC_, years);
-            for (int i = 0; i < years.size(); ++i) box.addItem(q(years[i]), q(years[i]));
-            GiaiPhongMangKetQua(years);
+        fillOptions(filterBoxes_[0], filters_[0], "Niên khóa", [this](QComboBox& box) {
+            int yearCount = 0;
+            string* years = LayNienKhoa(dsLTC_, yearCount);
+            for (int i = 0; i < yearCount; ++i) box.addItem("Niên khóa: " + q(years[i]), q(years[i]));
+            GiaiPhongMang(years, yearCount);
         });
-        fillOptions(filterBoxes_[1], [this](QComboBox& box) {
-            MangKetQua<int> groups;
-            LayNhom(dsLTC_, groups);
-            for (int i = 0; i < groups.size(); ++i) box.addItem(n(groups[i]), groups[i]);
-            GiaiPhongMangKetQua(groups);
+        fillOptions(filterBoxes_[1], filters_[1], "Nhóm", [this](QComboBox& box) {
+            int groupCount = 0;
+            int* groups = LayNhom(dsLTC_, groupCount);
+            for (int i = 0; i < groupCount; ++i) box.addItem("Nhóm: " + soNhom(groups[i]), groups[i]);
+            GiaiPhongMang(groups, groupCount);
         });
     }
     rebuild(false, false);
@@ -396,28 +404,32 @@ void CatalogPage::rebuild(bool detail, bool resetPage) {
     if (resetPage) page = 1;
 
     if (detail && kind_ == Student) {
-        LocSinhVien(dsLop_, detailCode_.toStdString(), detailSubmitted_.toStdString(),
-                              selectedOrder(detailSort_), studentRows_);
+        GiaiPhongMang(studentRows_, studentCount_);
+        studentRows_ = LocSinhVien(dsLop_, detailCode_.toStdString(), detailSubmitted_.toStdString(),
+                              selectedOrder(detailSort_), studentCount_);
     } else if (kind_ == Subject) {
         const QVariant& theory = filters_[0];
         const QVariant& practice = filters_[1];
-        LocMonHoc(dsMonHoc_, subjectRows_, submitted_.toStdString(), theory.isValid() ? theory.toInt() : -1,
+        GiaiPhongMang(subjectRows_, subjectCount_);
+        subjectRows_ = LocMonHoc(dsMonHoc_, subjectCount_, submitted_.toStdString(), theory.isValid() ? theory.toInt() : -1,
                   practice.isValid() ? practice.toInt() : -1, selectedOrder(sort_));
     } else if (kind_ == CreditClass) {
-        LocLopTinChi(dsLTC_, dsMonHoc_.root, submitted_.toStdString(), filters_[0].toString().toStdString(),
-                             filters_[1].toInt(), filters_[2].toInt(), creditRows_);
+        GiaiPhongMang(creditRows_, creditCount_);
+        creditRows_ = LocLopTinChi(dsLTC_, dsMonHoc_.root, submitted_.toStdString(), filters_[0].toString().toStdString(),
+                             filters_[1].toInt(), filters_[2].toInt(), creditCount_);
     } else {
-        LocLop(dsLop_, classRows_, submitted_.toStdString());
+        GiaiPhongMang(classRows_, classCount_);
+        classRows_ = LocLop(dsLop_, classCount_, submitted_.toStdString());
     }
     render(detail);
 }
 
 int CatalogPage::resultCount(Entity entity) const {
     switch (entity) {
-    case Course: return subjectRows_.size();
-    case Class: return classRows_.size();
-    case Section: return creditRows_.size();
-    case Person: return studentRows_.size();
+    case Course: return subjectCount_;
+    case Class: return classCount_;
+    case Section: return creditCount_;
+    case Person: return studentCount_;
     }
     return 0;
 }
@@ -438,7 +450,8 @@ CatalogPage::Record CatalogPage::formatRecord(Entity entity, int index) const {
         const Loptinchi& item = *creditRows_[index];
         const QString id = n(item.MALOPTC);
         const QString tenMon = q(LayTenMonHoc(dsMonHoc_.root, item.MAMH));
-        return {id, {id, q(item.MAMH), tenMon, q(item.NIENKHOA), n(item.HOCKY), n(item.NHOM), n(item.SOSVMIN), n(item.SOSVMAX)}, 8, item.HUYLOP};
+        return {id, {id, q(item.MAMH), tenMon, q(item.NIENKHOA), "Học kỳ " + n(item.HOCKY),
+                     "Nhóm " + soNhom(item.NHOM), n(item.SOSVMIN), n(item.SOSVMAX)}, 8, item.HUYLOP};
     }
     case Person: {
         const Sinhvien& item = studentRows_[index]->sv;
@@ -450,28 +463,33 @@ CatalogPage::Record CatalogPage::formatRecord(Entity entity, int index) const {
 }
 
 bool CatalogPage::renderRegistrations() {
-    std::string error;
-    int soLuong, tongSo;
-    bool lopDaHuy;
-    const PTRDK* rows = LaySinhVienDangKy(dsLTC_, dsLop_, detailCode_.toInt(), detailSubmitted_.toStdString(),
-                                        soLuong, tongSo, lopDaHuy, error);
+    std::string error, maSV, hoTen, trangThai;
+    std::string tuKhoa = detailSubmitted_.toStdString();
+    int tongSo;
+    bool lopDaHuy, conHieuLuc;
+    PTRDK node = BatDauDanhSachDangKy(dsLTC_, detailCode_.toInt(), tuKhoa,
+                                      tongSo, lopDaHuy, error);
     if (!error.empty()) {
         notice_->message(q(error));
         return false;
     }
 
     detailTable_->clearRows();
-    for (int i = 0; i < soLuong; ++i) {
-        const DangKy& record = rows[i]->dk;
-        bool conHieuLuc;
-        const QString status = q(TrangThaiSinhVienDangKy(record, lopDaHuy, conHieuLuc));
-        const QString hoTen = q(LayHoTenSinhVienDangKy(dsLop_, record.MASV));
-        int row = detailTable_->addRow({q(record.MASV), hoTen, status}, {1});
-        detailTable_->setCellWidget(row, 2, badge(status, conHieuLuc ? "green" : "red", 90, true));
-        detailTable_->setRowHeight(row, 42);
+    while (LayDongDangKyTiepTheo(dsLop_, node, tuKhoa, lopDaHuy,
+                                 maSV, hoTen, trangThai, conHieuLuc, error)) {
+        const QString status = q(trangThai);
+        int row = detailTable_->addRow({q(maSV), q(hoTen)}, {1});
+        detailTable_->setStatus(row, 2, status, conHieuLuc);
+    }
+    if (!error.empty()) {
+        detailTable_->clearRows();
+        detailTable_->finishRows();
+        detailRange_->setText(QString("Hiển thị 0 / %1 sinh viên").arg(tongSo));
+        notice_->message(q(error));
+        return false;
     }
     detailTable_->finishRows();
-    detailRange_->setText(QString("Hiển thị %1 / %2 sinh viên").arg(soLuong).arg(tongSo));
+    detailRange_->setText(QString("Hiển thị %1 / %2 sinh viên").arg(detailTable_->rowCount()).arg(tongSo));
     return true;
 }
 
@@ -480,7 +498,7 @@ void CatalogPage::render(bool detail) {
     QLabel* range = detail ? detailRange_ : range_;
     table->clearRows();
     const Entity entity = detail ? Person : kind_ == Subject ? Course : kind_ == CreditClass ? Section : Class;
-    const int pageSize = kind_ == Student ? 15 : 12;
+    const int pageSize = 20;
     int& page = detail ? detailPage_ : page_;
     const int count = resultCount(entity);
     const int pageCount = qMax(1, (count + pageSize - 1) / pageSize);
@@ -498,8 +516,7 @@ void CatalogPage::render(bool detail) {
         const int row = table->addRow(values, columnCount, {2});
         if (entity == Section) {
             table->item(row, 2)->setToolTip(item.cells[2]);
-            table->setCellWidget(row, item.columnCount, badge(item.cancelled ? "Đã hủy" : "Đang mở",
-                                                              item.cancelled ? "red" : "green", 76, true));
+            table->setStatus(row, item.columnCount, item.cancelled ? "Đã hủy" : "Đang mở", !item.cancelled);
         }
         table->setCellWidget(row, table->columnCount() - 1, rowActions(this,
             "Cập nhật " + itemName, "Xóa " + itemName, kind_ == Student ? 7 : kind_ == Subject ? 8 : 5,
@@ -507,10 +524,13 @@ void CatalogPage::render(bool detail) {
             [this, entity, id = item.id] { openForm(entity, id); },
             [this, entity, id = item.id] { deleteRecord(entity, id); }));
     }
-    if (kind_ == Student) table->fitPageRows(15, detail ? 36 : 37);
     table->finishRows();
-    range->setText(count ? QString("Hiển thị %1 – %2 của %3 %4").arg(start + 1).arg(end).arg(count).arg(itemName)
-        : QString("Hiển thị 0 %1").arg(itemName));
+    if (entity == Section && count) {
+        range->setText(QString("Hiển thị %1–%2 / %3 lớp").arg(start + 1).arg(end).arg(count));
+    } else {
+        range->setText(count ? QString("Hiển thị %1 – %2 của %3 %4").arg(start + 1).arg(end).arg(count).arg(itemName)
+            : QString("Hiển thị 0 %1").arg(itemName));
+    }
     pagination(this, detail ? detailPager_ : pager_, page, pageCount, [this, detail](int current) {
         int& selected = detail ? detailPage_ : page_;
         if (selected == current) return;
@@ -531,6 +551,7 @@ void CatalogPage::openDetail(const QString& code) {
     if (kind_ == Student) {
         Lop* lop = TimLop(dsLop_, code.toStdString());
         if (lop == nullptr) { detailCode_ = previousCode; return; }
+        editor->closePanel(true);
         detailTitle_->setText("Sinh viên lớp " + code);
         detailSubtitle_->setText(q(lop->TENLOP));
         QSignalBlocker blocker(detailSort_);
@@ -540,8 +561,9 @@ void CatalogPage::openDetail(const QString& code) {
         Loptinchi* lop = TimLopTinChiTheoMa(dsLTC_, code.toInt());
         if (lop == nullptr) { detailCode_ = previousCode; return; }
         if (!renderRegistrations()) { detailCode_ = previousCode; return; }
+        notice_->hide();
         detailSubtitle_->setText(QString("Lớp tín chỉ %1 • %2 • %3 • Học kỳ %4 • Nhóm %5")
-                                 .arg(code, q(lop->MAMH), q(lop->NIENKHOA)).arg(lop->HOCKY).arg(lop->NHOM));
+                                 .arg(code, q(lop->MAMH), q(lop->NIENKHOA)).arg(lop->HOCKY).arg(soNhom(lop->NHOM)));
     }
     stack_->setCurrentIndex(1);
 }
@@ -557,7 +579,7 @@ void CatalogPage::openAdd() {
 void CatalogPage::deleteRecord(Entity entity, const QString& id) {
     const QString name = entity == Course ? "môn học" : entity == Section ? "lớp tín chỉ"
         : entity == Class ? "lớp" : "sinh viên";
-    if (confirm(this, "Xóa " + name, QString("Bạn có chắc muốn xóa %1 %2?").arg(name, id)) != QDialog::Accepted)
+    if (confirm(this, "Xóa " + name, QString("Bạn có chắc muốn xóa %1 %2?").arg(name, id), true, "Xóa") != QDialog::Accepted)
         return;
     std::string error;
     bool ok = false;
@@ -584,10 +606,10 @@ void CatalogPage::cancelUnderfilled() {
         notice_->message("Chọn một niên khóa và một học kỳ để hủy lớp.", NoticeKind::Warning);
         return;
     }
-    MangKetQua<Loptinchi*> rows;
-    LayLopThieuSiSo(dsLTC_, year.toStdString(), semester, rows);
-    if (rows.empty()) {
-        GiaiPhongMangKetQua(rows);
+    int rowCount = 0;
+    Loptinchi** rows = LayLopThieuSiSo(dsLTC_, year.toStdString(), semester, rowCount);
+    if (rowCount == 0) {
+        GiaiPhongMang(rows, rowCount);
         notice_->message("Không có lớp thiếu sĩ số trong học kỳ đã chọn.", NoticeKind::Info);
         return;
     }
@@ -595,25 +617,25 @@ void CatalogPage::cancelUnderfilled() {
     QHeaderView* header = table->horizontalHeader();
     header->setSectionResizeMode(QHeaderView::ResizeToContents);
     header->setSectionResizeMode(1, QHeaderView::Stretch);
-    int soLop = rows.size();
-    for (int i = 0; i < rows.size(); ++i) {
+    int soLop = rowCount;
+    for (int i = 0; i < rowCount; ++i) {
         const Loptinchi& item = *rows[i];
         const QString code = q(item.MAMH);
         treeMH monHoc = TimMonHoc(dsMonHoc_.root, ChuanHoaMa(item.MAMH));
         const QString name = monHoc != nullptr ? q(monHoc->mh.TENMH) : QString();
         table->addRow({n(item.MALOPTC), name.isEmpty() ? code : code + " – " + name,
-                       n(item.NHOM), n(item.soDangKyHieuLuc), n(item.SOSVMIN)});
+                       "Nhóm " + soNhom(item.NHOM), n(item.soDangKyHieuLuc), n(item.SOSVMIN)});
     }
     table->finishRows();
     if (confirm(this, "Hủy lớp tín chỉ thiếu sĩ số",
                 QString("Niên khóa %1, học kỳ %2 có %3 lớp thiếu sĩ số.").arg(year).arg(semester).arg(soLop),
-                QString("Hủy %1 lớp").arg(soLop), "Quay lại", QDialog::Rejected, table) != QDialog::Accepted) {
-        GiaiPhongMangKetQua(rows);
+                true, QString("Hủy %1 lớp").arg(soLop), "Quay lại", QDialog::Rejected, table) != QDialog::Accepted) {
+        GiaiPhongMang(rows, rowCount);
         return;
     }
     std::string error;
-    bool ok = HuyVaLuuLopThieuSiSo(dsLTC_, tenFileLopTinChi_, phienBan_, rows, error);
-    GiaiPhongMangKetQua(rows);
+    bool ok = HuyVaLuuLopThieuSiSo(dsLTC_, tenFileLopTinChi_, phienBan_, rows, rowCount, error);
+    GiaiPhongMang(rows, rowCount);
     if (!ok) {
         refresh();
         notice_->message(q(error));
@@ -626,16 +648,17 @@ void CatalogPage::cancelUnderfilled() {
 namespace {
 class Form : public QWidget {
 public:
-    Form(const QString& title, const char* style, EditorPanel& editor) {
+    Form(const QString& title, EditorPanel& editor) {
         setObjectName("subjectDialog");
         setWindowTitle(title);
-        setStyleSheet(QString::fromUtf8(style) + QString::fromUtf8(PageStyles::editor_form));
+        setStyleSheet(QString::fromUtf8(PageStyles::editor_form));
         QVBoxLayout* root = new QVBoxLayout(this);
         root->setContentsMargins(0, 0, 0, 0);
         root->setSpacing(0);
-        QWidget* header = new QWidget;
+        QFrame* header = new QFrame;
+        header->setObjectName("editorHeading");
         QHBoxLayout* heading = new QHBoxLayout(header);
-        heading->setContentsMargins(18, 14, 12, 14);
+        heading->setContentsMargins(16, 11, 12, 11);
         QLabel* caption = label(title, "dialogTitle");
         caption->setWordWrap(true);
         heading->addWidget(caption, 1);
@@ -650,26 +673,29 @@ public:
         scroll->setFrameShape(QFrame::NoFrame);
         scroll->setWidgetResizable(true);
         QWidget* wrapper = new QWidget;
+        wrapper->setObjectName("editorFields");
         body_ = new QVBoxLayout(wrapper);
-        body_->setContentsMargins(18, 8, 18, 18);
+        body_->setContentsMargins(16, 12, 16, 16);
         body_->setSpacing(12);
         fields_ = new QFormLayout;
-        fields_->setHorizontalSpacing(18);
-        fields_->setVerticalSpacing(8);
+        fields_->setVerticalSpacing(6);
         fields_->setRowWrapPolicy(QFormLayout::WrapAllRows);
         fields_->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
         body_->addLayout(fields_);
         scroll->setWidget(wrapper);
         root->addWidget(scroll, 1);
 
-        QWidget* footer = new QWidget;
+        QFrame* footer = new QFrame;
+        footer->setObjectName("editorFooter");
         QVBoxLayout* footerLayout = new QVBoxLayout(footer);
-        footerLayout->setContentsMargins(18, 12, 18, 16);
-        buttons_ = new QDialogButtonBox(QDialogButtonBox::Cancel | QDialogButtonBox::Save);
-        buttons_->button(QDialogButtonBox::Cancel)->setText("Hủy");
-        buttons_->button(QDialogButtonBox::Save)->setText("Lưu");
-        buttons_->button(QDialogButtonBox::Save)->setObjectName("saveButton");
-        footerLayout->addWidget(buttons_);
+        footerLayout->setContentsMargins(16, 10, 16, 12);
+        QHBoxLayout* actions = new QHBoxLayout;
+        actions->addStretch();
+        QPushButton* cancel = button("Hủy", "secondaryButton");
+        save_ = button("Lưu", "primaryButton");
+        actions->addWidget(cancel);
+        actions->addWidget(save_);
+        footerLayout->addLayout(actions);
         status_ = label({}, "dialogStatus");
         status_->setAlignment(Qt::AlignCenter);
         status_->setWordWrap(true);
@@ -677,19 +703,21 @@ public:
         footerLayout->insertWidget(0, status_);
         root->addWidget(footer);
         connect(close, &QPushButton::clicked, this, [&editor] { editor.closePanel(); });
-        connect(buttons_, &QDialogButtonBox::rejected, this, [&editor] { editor.closePanel(); });
+        connect(cancel, &QPushButton::clicked, this, [&editor] { editor.closePanel(); });
         QShortcut* escape = new QShortcut(QKeySequence(Qt::Key_Escape), this);
         escape->setContext(Qt::WidgetWithChildrenShortcut);
         connect(escape, &QShortcut::activated, this, [&editor] { editor.closePanel(); });
         for (Qt::Key key : {Qt::Key_Return, Qt::Key_Enter}) {
             QShortcut* enter = new QShortcut(QKeySequence(key), this);
             enter->setContext(Qt::WidgetWithChildrenShortcut);
-            connect(enter, &QShortcut::activated, buttons_->button(QDialogButtonBox::Save), &QPushButton::click);
+            connect(enter, &QShortcut::activated, save_, &QPushButton::click);
         }
         timer_.setSingleShot(true);
     }
     void addField(const QString& caption, QWidget* widget, bool validated = true) {
-        if (!validated) { fields_->addRow(caption, widget); return; }
+        QLabel* fieldLabel = label(caption, "editorFieldLabel");
+        fieldLabel->setBuddy(widget);
+        if (!validated) { fields_->addRow(fieldLabel, widget); return; }
         QWidget* box = new QWidget;
         QVBoxLayout* layout = new QVBoxLayout(box);
         layout->setContentsMargins(0, 0, 0, 0);
@@ -700,7 +728,7 @@ public:
         error->setWordWrap(true);
         layout->addWidget(error);
         errors_.insert(widget, error);
-        fields_->addRow(caption, box);
+        fields_->addRow(fieldLabel, box);
         auto changed = [this, widget] {
             if (widget->property("invalid").toBool()) validate(widget);
         };
@@ -726,15 +754,15 @@ public:
         message->show();
         return false;
     }
-    void finish(const QString& hint, const char* style, std::function<void()> save) {
+    void finish(const QString& hint, std::function<void()> save) {
         if (!hint.isEmpty()) {
-            QLabel* text = label(hint, style);
+            QLabel* text = label(hint, "editorHint");
             text->setWordWrap(true);
             body_->addWidget(text);
         }
 
         body_->addStretch();
-        connect(buttons_, &QDialogButtonBox::accepted, this, [this, save = std::move(save)] {
+        connect(save_, &QPushButton::clicked, this, [this, save = std::move(save)] {
             status_->hide();
             save();
         });
@@ -751,7 +779,7 @@ public:
 private:
     QVBoxLayout* body_;
     QFormLayout* fields_;
-    QDialogButtonBox* buttons_;
+    QPushButton* save_;
     QLabel* status_ = nullptr;
     QHash<QWidget*, QLabel*> errors_;
     QHash<QWidget*, std::function<QString()>> rules_;
@@ -798,9 +826,7 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
     const QString title = editing ? "Cập nhật " + item : (entity == Section ? QString("Mở ") : QString("Thêm ")) + item;
     const QString success = editing ? "Đã cập nhật " + item + "." :
         (entity == Section ? QString("Đã mở ") : QString("Đã thêm ")) + item + ".";
-    const char* css = entity == Course ? PageStyles::subject_form :
-        entity == Section ? PageStyles::credit_form : PageStyles::student_form;
-    Form* form = new Form(title, css, *editor);
+    Form* form = new Form(title, *editor);
     auto complete = [this, form, editing, success](bool ok, bool daThayDoi,
                                                           const std::string& error, QWidget* duplicateField) {
         if (!ok) {
@@ -866,7 +892,7 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
             const QString problem = allowedText(name->text());
             return problem.isEmpty() ? QString() : "Tên " + item + " " + problem + ".";
         });
-        form->finish(editing ? QString() : hint, entity == Course ? "subjectInputHint" : "classInputHint",
+        form->finish(editing ? QString() : hint,
             [=] {
                 const bool validCode = form->validate(code);
                 if (!form->validate(name) || !validCode) return;
@@ -934,7 +960,7 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
         form->finish(editing ? QString() : QString(
             "Mã sinh viên chỉ được chứa chữ cái, chữ số.\nHọ và tên chỉ được chứa chữ cái.\n"
             "Số điện thoại chỉ được chứa chữ số, bắt đầu bằng 0 và dài từ 9 đến 11 số."),
-            "studentInputHint", [=] {
+            [=] {
                 if (!editing && code->text().trimmed().isEmpty()) { editor->closePanel(); return; }
                 bool valid = true;
                 for (auto* field : {code, surname, given, phone}) if (!form->validate(field)) valid = false;
@@ -960,13 +986,13 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
             return;
         }
         QComboBox* course = new QComboBox;
-        MangKetQua<treeMH> monHoc;
-        LocMonHoc(dsMonHoc_, monHoc);
-        for (int i = 0; i < monHoc.size(); ++i) {
+        int soMonHoc = 0;
+        treeMH* monHoc = LocMonHoc(dsMonHoc_, soMonHoc);
+        for (int i = 0; i < soMonHoc; ++i) {
             const Monhoc& item = monHoc[i]->mh;
             course->addItem(q(item.MAMH) + " - " + q(item.TENMH), q(item.MAMH));
         }
-        GiaiPhongMangKetQua(monHoc);
+        GiaiPhongMang(monHoc, soMonHoc);
         course->setPlaceholderText("Chọn mã môn học");
         course->setCurrentIndex(editing ? course->findData(q(old->MAMH)) : -1);
         QLineEdit* year = editLine(9, "Ví dụ: 2026-2027", editing ? q(old->NIENKHOA) : QString());
@@ -1001,7 +1027,7 @@ void CatalogPage::openForm(Entity entity, const QString& id) {
         connect(maximum, &QSpinBox::valueChanged, form, [=] {
             if (minimum->property("invalid").toBool()) form->validate(minimum);
         });
-        form->finish(editing ? QString() : yearHint, "creditClassInputHint", [=] {
+        form->finish(editing ? QString() : yearHint, [=] {
             for (QWidget* field : std::initializer_list<QWidget*>{course, year, group, minimum}) {
                 if (!form->validate(field)) { field->setFocus(); return; }
             }

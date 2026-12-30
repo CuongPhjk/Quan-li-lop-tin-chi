@@ -275,8 +275,8 @@ string ChuanHoaMa(const string& ma) {
     return ChuyenThanhChuHoa(XoaKhoangTrangDauCuoi(ma));
 }
 
-string ChuanHoaHoTen(const string& hoTen) {
-    string daCat = XoaKhoangTrangThua(hoTen);
+string ChuanHoa(const string& chuoi) {
+    string daCat = XoaKhoangTrangThua(chuoi);
     string ketQua;
     ketQua.reserve(daCat.size());
     bool dauTu = true;
@@ -479,7 +479,7 @@ bool SoDienThoaiHopLe(string soDienThoai, bool daChuanHoa) {
 }
 
 bool PhaiHopLe(string phai, bool daChuanHoa) {
-    if (!daChuanHoa) phai = ChuanHoaHoTen(phai);
+    if (!daChuanHoa) phai = ChuanHoa(phai);
     return phai == "Nam" || phai == u8"Nữ";
 }
 

@@ -31,8 +31,8 @@ int main() {
     assert(SoSanhKhongPhanBietHoaThuong(u8"ĐẶNG", u8"đặng") == 0);
     assert(ChuyenThanhChuHoa(u8"đặng bảo bình ươ") == u8"ĐẶNG BẢO BÌNH ƯƠ");
     assert(ChuyenThanhChuThuong(u8"ĐẶNG BẢO BÌNH ƯƠ") == u8"đặng bảo bình ươ");
-    assert(ChuanHoaHoTen(u8"  đẶNG   bẢo   BÌNH ") == u8"Đặng Bảo Bình");
-    assert(ChuanHoaHoTen(u8"  đA\u0323\u0306NG  ba\u0309o ") == u8"Đặng Bảo");
+    assert(ChuanHoa(u8"  đẶNG   bẢo   BÌNH ") == u8"Đặng Bảo Bình");
+    assert(ChuanHoa(u8"  đA\u0323\u0306NG  ba\u0309o ") == u8"Đặng Bảo");
     assert(PhaiHopLe(u8"NỮ") && PhaiHopLe(u8"nữ"));
     assert(SoSanhKhongPhanBietHoaThuong("SV002", "SV010") < 0);
     const string tiengViet[][6] = {

@@ -6,8 +6,8 @@
 // ==========================================
 
 Sinhvien ChuanHoaSinhVien(const Sinhvien& sinhVien) {
-    return {ChuanHoaMa(sinhVien.MASV), ChuanHoaHoTen(sinhVien.HO),
-            ChuanHoaHoTen(sinhVien.TEN), ChuanHoaHoTen(sinhVien.PHAI),
+    return {ChuanHoaMa(sinhVien.MASV), ChuanHoa(sinhVien.HO),
+            ChuanHoa(sinhVien.TEN), ChuanHoa(sinhVien.PHAI),
             XoaKhoangTrangDauCuoi(sinhVien.SODT)};
 }
 
@@ -314,9 +314,10 @@ bool TimThongTinSinhVien(DS_LOP& dsLop, string maSV, Sinhvien& ketQua, string& m
     return true;
 }
 
-PTRSV* LayDanhSachSinhVien(DS_LOP& dsLop, string maLop, int& soLuong) {
+PTRSV* LayDanhSachSinhVien(DS_LOP& dsLop, string maLop, int& soLuong, bool* lopTonTai) {
     soLuong = 0;
     Lop* lop = TimLop(dsLop, maLop);
+    if (lopTonTai != nullptr) *lopTonTai = lop != nullptr;
     if (lop == nullptr) return nullptr;
 
     soLuong = lop->soSinhVien;
@@ -338,11 +339,11 @@ void SapXepConTroSinhVienTheoMa(PTRSV danhSach[], int soLuong) {
     MergeSort(danhSach, soLuong, SinhVienDungTruoc);
 }
 
-PTRSV* LaySinhVienTheoMa(DS_LOP& dsLop, string maLop, int& soLuong) {
+PTRSV* LaySinhVienTheoMa(DS_LOP& dsLop, string maLop, int& soLuong, bool* lopTonTai) {
     string ma = ChuanHoaMa(maLop);
-    if (dsLop.maLopDangGiu != ma) {
+    if (dsLop.dsTheoMa == nullptr || dsLop.maLopDangGiu != ma) {
         int soLuongMoi;
-        PTRSV* danhSach = LayDanhSachSinhVien(dsLop, ma, soLuongMoi);
+        PTRSV* danhSach = LayDanhSachSinhVien(dsLop, ma, soLuongMoi, lopTonTai);
         if (danhSach == nullptr) {
             soLuong = 0;
             return nullptr;
@@ -354,37 +355,40 @@ PTRSV* LaySinhVienTheoMa(DS_LOP& dsLop, string maLop, int& soLuong) {
         SapXepConTroSinhVienTheoMa(dsLop.dsTheoMa, dsLop.soLuongTheoMa);
         dsLop.maLopDangGiu = ma;
     }
+    if (lopTonTai != nullptr) *lopTonTai = true;
     soLuong = dsLop.soLuongTheoMa;
     return dsLop.dsTheoMa;
 }
 
-void LocSinhVien(DS_LOP& dsLop, string maLop, string tuKhoa, int thuTu,
-    MangKetQua<PTRSV>& ketQua) {
-    GiaiPhongMangKetQua(ketQua);
+PTRSV* LocSinhVien(DS_LOP& dsLop, string maLop, string tuKhoa, int thuTu,
+    int& soKetQua) {
+    soKetQua = 0;
+    PTRSV* ketQua = nullptr;
     tuKhoa = ChuyenThanhChuThuong(XoaKhoangTrangDauCuoi(tuKhoa));
     if (thuTu == THU_TU_MAC_DINH) {
         Lop* lop = TimLop(dsLop, maLop);
-        if (lop == nullptr || lop->soSinhVien == 0) return;
+        if (lop == nullptr || lop->soSinhVien == 0) return ketQua;
 
-        ketQua.phanTu = new PTRSV[lop->soSinhVien];
+        ketQua = new PTRSV[lop->soSinhVien];
         for (PTRSV node = lop->dssv; node != nullptr; node = node->next) {
             Sinhvien& sinhVien = node->sv;
             if (ChuaTuKhoa(sinhVien.MASV, tuKhoa) || ChuaTuKhoa(sinhVien.HO + " " + sinhVien.TEN, tuKhoa)) {
-                ketQua[ketQua.soLuong++] = node;
+                ketQua[soKetQua++] = node;
             }
         }
-        return;
+        return ketQua;
     }
 
     int soLuong;
     PTRSV* danhSach = LaySinhVienTheoMa(dsLop, maLop, soLuong);
-    if (soLuong > 0) ketQua.phanTu = new PTRSV[soLuong];
+    if (soLuong > 0) ketQua = new PTRSV[soLuong];
     bool giamDan = thuTu == THU_TU_GIAM_DAN;
     for (int i = 0; i < soLuong; ++i) {
         PTRSV node = danhSach[giamDan ? soLuong - 1 - i : i];
         Sinhvien& sinhVien = node->sv;
         if (ChuaTuKhoa(sinhVien.MASV, tuKhoa) || ChuaTuKhoa(sinhVien.HO + " " + sinhVien.TEN, tuKhoa)) {
-            ketQua[ketQua.soLuong++] = node;
+            ketQua[soKetQua++] = node;
         }
     }
+    return ketQua;
 }

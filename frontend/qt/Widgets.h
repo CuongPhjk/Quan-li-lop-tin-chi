@@ -12,19 +12,9 @@ QPushButton* button(const QString& text, const char* name, const QString& icon =
 QLabel* label(const QString& text, const char* name = "");
 QWidget* field(const QString& caption, QWidget* widget);
 QFrame* card(const char* name = "subjectCard");
-QWidget* badge(const QString& text, const QString& tone, int minimum = 90, bool credit = false);
 void setInvalid(QWidget* widget, bool invalid);
 void applyTextValidator(QLineEdit* input);
-
-class CampusBackground : public QFrame {
-public:
-    explicit CampusBackground(bool header = false);
-protected:
-    void paintEvent(QPaintEvent* event) override;
-private:
-    bool header_;
-    QPixmap image_;
-};
+QString soNhom(int nhom);
 
 class SidebarNavButton : public QPushButton {
 public:
@@ -49,13 +39,11 @@ public:
     int addRow(std::initializer_list<QString> values, std::initializer_list<int> left = {});
     void finishRows();
     void fixedColumn(int column, int width);
-    void fitPageRows(int capacity, int preferredHeight);
+    void setStatus(int row, int column, const QString& text, bool active);
 protected:
     void resizeEvent(QResizeEvent* event) override;
 private:
     QLabel* empty_;
-    int pageCapacity_ = 0;
-    int preferredHeight_ = 0;
 };
 
 enum class NoticeKind { Success, Error, Warning, Info };
@@ -71,7 +59,7 @@ private:
 };
 
 int confirm(QWidget* parent, const QString& title, const QString& message,
-            const QString& confirmText = "Xác nhận", const QString& cancelText = "Hủy",
+            bool destructive, const QString& confirmText = "Xác nhận", const QString& cancelText = "Hủy",
             int cancelResult = QDialog::Rejected, QWidget* content = nullptr);
 
 class EditorPanel : public QWidget {

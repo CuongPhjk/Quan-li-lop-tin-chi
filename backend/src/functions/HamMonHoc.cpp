@@ -7,7 +7,7 @@ using namespace std;
 // ==========================================
 
 Monhoc ChuanHoaMonHoc(const Monhoc& monHoc) {
-    return {ChuanHoaMa(monHoc.MAMH), XoaKhoangTrangThua(monHoc.TENMH),
+    return {ChuanHoaMa(monHoc.MAMH), ChuanHoa(monHoc.TENMH),
             monHoc.STCLT, monHoc.STCTH};
 }
 
@@ -279,29 +279,30 @@ bool MonHocPhuHopBoLoc(const Monhoc& mon, const string& tuKhoa, int lyThuyet, in
     return ChuaTuKhoa(mon.MAMH, tuKhoa) || ChuaTuKhoa(mon.TENMH, tuKhoa);
 }
 
-void LocMonHocTheoMa(treeMH root, MangKetQua<treeMH>& ketQua,
+void LocMonHocTheoMa(treeMH root, treeMH ketQua[], int& soKetQua,
     const string& tuKhoa, int lyThuyet, int thucHanh) {
     if (root == nullptr) return;
 
-    LocMonHocTheoMa(root->left, ketQua, tuKhoa, lyThuyet, thucHanh);
+    LocMonHocTheoMa(root->left, ketQua, soKetQua, tuKhoa, lyThuyet, thucHanh);
     if (MonHocPhuHopBoLoc(root->mh, tuKhoa, lyThuyet, thucHanh)) {
-        ketQua[ketQua.soLuong++] = root;
+        ketQua[soKetQua++] = root;
     }
-    LocMonHocTheoMa(root->right, ketQua, tuKhoa, lyThuyet, thucHanh);
+    LocMonHocTheoMa(root->right, ketQua, soKetQua, tuKhoa, lyThuyet, thucHanh);
 }
 
-void LocMonHoc(DS_MON_HOC& dsMonHoc, MangKetQua<treeMH>& ketQua,
+treeMH* LocMonHoc(DS_MON_HOC& dsMonHoc, int& soKetQua,
     string tuKhoa, int lyThuyet, int thucHanh, int thuTu) {
-    GiaiPhongMangKetQua(ketQua);
+    soKetQua = 0;
+    treeMH* ketQua = nullptr;
     tuKhoa = ChuyenThanhChuThuong(XoaKhoangTrangDauCuoi(tuKhoa));
 
     int soMonHoc = dsMonHoc.soMonHoc;
-    if (soMonHoc <= 0) return;
+    if (soMonHoc <= 0) return ketQua;
 
-    ketQua.phanTu = new treeMH[soMonHoc];
+    ketQua = new treeMH[soMonHoc];
     if (thuTu == THU_TU_MAC_DINH) {
-        LocMonHocTheoMa(dsMonHoc.root, ketQua, tuKhoa, lyThuyet, thucHanh);
-        return;
+        LocMonHocTheoMa(dsMonHoc.root, ketQua, soKetQua, tuKhoa, lyThuyet, thucHanh);
+        return ketQua;
     }
 
     if (dsMonHoc.theoTen == nullptr) {
@@ -313,7 +314,8 @@ void LocMonHoc(DS_MON_HOC& dsMonHoc, MangKetQua<treeMH>& ketQua,
     for (int i = 0; i < soMonHoc; ++i) {
         treeMH node = danhSach[giamDan ? soMonHoc - 1 - i : i];
         if (MonHocPhuHopBoLoc(node->mh, tuKhoa, lyThuyet, thucHanh)) {
-            ketQua[ketQua.soLuong++] = node;
+            ketQua[soKetQua++] = node;
         }
     }
+    return ketQua;
 }

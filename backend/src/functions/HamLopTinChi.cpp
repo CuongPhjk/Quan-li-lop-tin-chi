@@ -67,11 +67,6 @@ int TinhSoChoTrong(const Loptinchi& lopTinChi) {
     return soChoTrong > 0 ? soChoTrong : 0;
 }
 
-bool LopTinChiConCho(const Loptinchi& lopTinChi) {
-    return !lopTinChi.HUYLOP
-        && lopTinChi.soDangKyHieuLuc < lopTinChi.SOSVMAX;
-}
-
 // ==========================================
 // THÊM, XÓA, HIỆU CHỈNH LỚP TÍN CHỈ
 // ==========================================
@@ -199,26 +194,28 @@ bool HieuChinhLopTinChi(
 // XEM TRƯỚC VÀ HỦY LỚP THIẾU SĨ SỐ
 // ==========================================
 
-void LayLopThieuSiSo(DS_LTC& dsLTC, string nienKhoa, int hocKy, MangKetQua<Loptinchi*>& ketQua) {
-    GiaiPhongMangKetQua(ketQua);
+Loptinchi** LayLopThieuSiSo(DS_LTC& dsLTC, string nienKhoa, int hocKy, int& soKetQua) {
+    soKetQua = 0;
+    Loptinchi** ketQua = nullptr;
     nienKhoa = XoaKhoangTrangDauCuoi(nienKhoa);
-    if (nienKhoa.empty() || hocKy <= 0) return;
-    if (dsLTC.n > 0) ketQua.phanTu = new Loptinchi*[dsLTC.n];
+    if (nienKhoa.empty() || hocKy <= 0) return ketQua;
+    if (dsLTC.n > 0) ketQua = new Loptinchi*[dsLTC.n];
     for (int i = 0; i < dsLTC.n; ++i) {
         Loptinchi* lop = dsLTC.nodes[i];
         if (LopThuocKy(*lop, nienKhoa, hocKy) && !lop->HUYLOP && lop->soDangKyHieuLuc < lop->SOSVMIN) {
-            ketQua[ketQua.soLuong++] = lop;
+            ketQua[soKetQua++] = lop;
         }
     }
+    return ketQua;
 }
 
-bool HuyLopThieuSiSo(const MangKetQua<Loptinchi*>& danhSach, string& loi) {
+bool HuyLopThieuSiSo(Loptinchi* const danhSach[], int soLuong, string& loi) {
     loi.clear();
-    if (danhSach.empty()) {
+    if (danhSach == nullptr || soLuong <= 0) {
         loi = "Không có lớp tín chỉ nào được xác nhận hủy.";
         return false;
     }
-    for (int i = 0; i < danhSach.size(); ++i) {
+    for (int i = 0; i < soLuong; ++i) {
         danhSach[i]->HUYLOP = true;
     }
     return true;
@@ -264,8 +261,8 @@ bool CapNhatVaLuuLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, const string& tenFile
 }
 
 bool HuyVaLuuLopThieuSiSo(DS_LTC& dsLTC, const string& tenFileLopTinChi, PhienBanDuLieu& phienBan,
-    const MangKetQua<Loptinchi*>& danhSach, string& loi) {
-    if (!HuyLopThieuSiSo(danhSach, loi)) {
+    Loptinchi* const danhSach[], int soLuong, string& loi) {
+    if (!HuyLopThieuSiSo(danhSach, soLuong, loi)) {
         return false;
     }
     ++phienBan.lopTinChi;
@@ -276,28 +273,29 @@ bool HuyVaLuuLopThieuSiSo(DS_LTC& dsLTC, const string& tenFileLopTinChi, PhienBa
 // LỌC VÀ HIỂN THỊ DANH SÁCH LỚP TÍN CHỈ
 // ==========================================
 
-void LocLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, string tuKhoa, string nienKhoa, int nhom, int hocKy,
-    MangKetQua<Loptinchi*>& ketQua) {
-    GiaiPhongMangKetQua(ketQua);
+Loptinchi** LocLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, string tuKhoa, string nienKhoa, int nhom, int hocKy,
+    int& soKetQua) {
+    soKetQua = 0;
+    Loptinchi** ketQua = nullptr;
     tuKhoa = ChuyenThanhChuThuong(XoaKhoangTrangDauCuoi(tuKhoa));
-    if (dsLTC.n > 0) ketQua.phanTu = new Loptinchi*[dsLTC.n];
+    if (dsLTC.n > 0) ketQua = new Loptinchi*[dsLTC.n];
     for (int i = 0; i < dsLTC.n; ++i) {
         Loptinchi& lop = *dsLTC.nodes[i];
         if (!LopThuocKy(lop, nienKhoa, hocKy) || (nhom > 0 && lop.NHOM != nhom)) continue;
         if (tuKhoa.empty() || ChuaTuKhoa(std::to_string(lop.MALOPTC), tuKhoa)
             || ChuaTuKhoa(lop.MAMH, tuKhoa) || ChuaTuKhoa(LayTenMonHoc(dsMonHoc, lop.MAMH), tuKhoa)) {
-            ketQua[ketQua.soLuong++] = dsLTC.nodes[i];
+            ketQua[soKetQua++] = dsLTC.nodes[i];
         }
     }
+    return ketQua;
 }
 
-void LayLopCanChuY(const DS_LTC& dsLTC, MangKetQua<Loptinchi*>& ketQua) {
-    GiaiPhongMangKetQua(ketQua);
-    if (dsLTC.n > 0) ketQua.phanTu = new Loptinchi*[dsLTC.n];
-    for (int i = 0; i < dsLTC.n; ++i) {
-        Loptinchi* lop = dsLTC.nodes[i];
-        if (lop->HUYLOP) ketQua[ketQua.soLuong++] = lop;
+const Loptinchi* LayLopCanChuYTiepTheo(const DS_LTC& dsLTC, int& viTri) {
+    while (viTri < dsLTC.n) {
+        const Loptinchi* lop = dsLTC.nodes[viTri++];
+        if (lop->HUYLOP) return lop;
     }
+    return nullptr;
 }
 
 // ==========================================
@@ -305,17 +303,17 @@ void LayLopCanChuY(const DS_LTC& dsLTC, MangKetQua<Loptinchi*>& ketQua) {
 // ==========================================
 
 template<class T, class SoSanh>
-void SapXepVaLoaiTrung(MangKetQua<T>& danhSach, SoSanh dungTruoc) {
-    if (danhSach.size() < 2) return;
-    MergeSort(danhSach.begin(), danhSach.size(), dungTruoc);
+void SapXepVaLoaiTrung(T danhSach[], int& soLuong, SoSanh dungTruoc) {
+    if (soLuong < 2) return;
+    MergeSort(danhSach, soLuong, dungTruoc);
 
-    int soLuong = 1;
-    for (int i = 1; i < danhSach.size(); ++i) {
-        if (dungTruoc(danhSach[soLuong - 1], danhSach[i])) {
-            danhSach[soLuong++] = danhSach[i];
+    int soKhacNhau = 1;
+    for (int i = 1; i < soLuong; ++i) {
+        if (dungTruoc(danhSach[soKhacNhau - 1], danhSach[i])) {
+            danhSach[soKhacNhau++] = danhSach[i];
         }
     }
-    danhSach.soLuong = soLuong;
+    soLuong = soKhacNhau;
 }
 
 bool SoNhoHon(int trai, int phai) {
@@ -334,62 +332,65 @@ bool NienKhoaMoiHon(const string& trai, const string& phai) {
 // LẤY NIÊN KHÓA, MÔN HỌC VÀ NHÓM CHO COMBOBOX
 // ==========================================
 
-void LayNienKhoa(DS_LTC& dsLTC, MangKetQua<string>& ketQua, bool chiLopDangMo) {
-    GiaiPhongMangKetQua(ketQua);
-    if (dsLTC.n > 0) ketQua.phanTu = new string[dsLTC.n];
+string* LayNienKhoa(DS_LTC& dsLTC, int& soKetQua, bool chiLopDangMo) {
+    soKetQua = 0;
+    string* ketQua = nullptr;
+    if (dsLTC.n > 0) ketQua = new string[dsLTC.n];
     for (int i = 0; i < dsLTC.n; ++i) {
         Loptinchi& lop = *dsLTC.nodes[i];
         if (!chiLopDangMo || !lop.HUYLOP) {
-            ketQua[ketQua.soLuong++] = lop.NIENKHOA;
+            ketQua[soKetQua++] = lop.NIENKHOA;
         }
     }
-    SapXepVaLoaiTrung(ketQua, NienKhoaMoiHon);
+    SapXepVaLoaiTrung(ketQua, soKetQua, NienKhoaMoiHon);
+    return ketQua;
 }
 
-void LayNhom(const DS_LTC& dsLTC, MangKetQua<int>& nhom) {
-    GiaiPhongMangKetQua(nhom);
-    if (dsLTC.n > 0) nhom.phanTu = new int[dsLTC.n];
-    for (int i = 0; i < dsLTC.n; ++i) nhom[nhom.soLuong++] = dsLTC.nodes[i]->NHOM;
-    SapXepVaLoaiTrung(nhom, SoNhoHon);
+int* LayNhom(const DS_LTC& dsLTC, int& soKetQua) {
+    soKetQua = 0;
+    int* nhom = nullptr;
+    if (dsLTC.n > 0) nhom = new int[dsLTC.n];
+    for (int i = 0; i < dsLTC.n; ++i) nhom[soKetQua++] = dsLTC.nodes[i]->NHOM;
+    SapXepVaLoaiTrung(nhom, soKetQua, SoNhoHon);
+    return nhom;
 }
 
-void LayMonHocDangMo(DS_LTC& dsLTC, treeMH dsMonHoc, const string& nienKhoa, int hocKy,
-    MangKetQua<Monhoc>& monHoc) {
-    GiaiPhongMangKetQua(monHoc);
-    if (nienKhoa.empty() || hocKy <= 0 || dsLTC.n == 0) return;
+string* LayMaMonDangMo(const DS_LTC& dsLTC, const string& nienKhoa, int hocKy,
+    int& soKetQua) {
+    soKetQua = 0;
+    if (nienKhoa.empty() || hocKy <= 0 || dsLTC.n == 0) return nullptr;
 
-    MangKetQua<string> dsMaMon;
-    dsMaMon.phanTu = new string[dsLTC.n];
+    string* dsMaMon = new string[dsLTC.n];
     for (int i = 0; i < dsLTC.n; ++i) {
-        Loptinchi& lop = *dsLTC.nodes[i];
+        const Loptinchi& lop = *dsLTC.nodes[i];
         if (LopThuocKy(lop, nienKhoa, hocKy) && !lop.HUYLOP) {
-            dsMaMon[dsMaMon.soLuong++] = lop.MAMH;
+            dsMaMon[soKetQua++] = lop.MAMH;
         }
     }
-    SapXepVaLoaiTrung(dsMaMon, MaMonNhoHon);
+    SapXepVaLoaiTrung(dsMaMon, soKetQua, MaMonNhoHon);
 
-    if (!dsMaMon.empty()) monHoc.phanTu = new Monhoc[dsMaMon.size()];
-    for (int i = 0; i < dsMaMon.size(); ++i) {
-        string& maMon = dsMaMon[i];
-        treeMH mon = TimMonHoc(dsMonHoc, maMon);
-        monHoc[monHoc.soLuong++] = mon == nullptr ? Monhoc{maMon, maMon, 0, 0} : mon->mh;
+    if (soKetQua == 0) {
+        delete[] dsMaMon;
+        return nullptr;
     }
-    GiaiPhongMangKetQua(dsMaMon);
+    return dsMaMon;
 }
 
-void LayNhomDangMo(DS_LTC& dsLTC, const string& nienKhoa, int hocKy, const string& maMon,
-    MangKetQua<int>& nhom) {
-    GiaiPhongMangKetQua(nhom);
-    if (nienKhoa.empty() || hocKy <= 0 || maMon.empty()) return;
+int* LayNhomDangMo(DS_LTC& dsLTC, const string& nienKhoa, int hocKy, const string& maMon,
+    int& soKetQua) {
+    soKetQua = 0;
+    int* nhom = nullptr;
+    if (nienKhoa.empty() || hocKy <= 0 || maMon.empty()) return nhom;
 
-    if (dsLTC.n > 0) nhom.phanTu = new int[dsLTC.n];
+    if (dsLTC.n > 0) nhom = new int[dsLTC.n];
     for (int i = 0; i < dsLTC.n; ++i) {
         Loptinchi& lop = *dsLTC.nodes[i];
         if (LopThuocKy(lop, nienKhoa, hocKy) && lop.MAMH == maMon && !lop.HUYLOP) {
-            nhom[nhom.soLuong++] = lop.NHOM;
+            nhom[soKetQua++] = lop.NHOM;
         }
     }
-    MergeSort(nhom.begin(), nhom.size(), SoNhoHon);
+    SapXepVaLoaiTrung(nhom, soKetQua, SoNhoHon);
+    return nhom;
 }
 
 // ==========================================
@@ -398,11 +399,13 @@ void LayNhomDangMo(DS_LTC& dsLTC, const string& nienKhoa, int hocKy, const strin
 
 void GiaiPhongDanhSachLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc) {
     BoBanNhapDiem(dsLTC.banNhap);
-    GiaiPhongMangSinhVienDangKy(dsLTC);
     GiaiPhongMangTraCuuDangKy(dsLTC);
     for (int i = 0; i < dsLTC.n; ++i) {
         treeMH monHoc = TimMonHoc(dsMonHoc, dsLTC.nodes[i]->MAMH);
-        if (monHoc != nullptr) --monHoc->mh.soLopTinChi;
+        if (monHoc != nullptr) {
+            int& soLopTinChi = monHoc->mh.soLopTinChi;
+            soLopTinChi = soLopTinChi > 0 ? soLopTinChi - 1 : 0;
+        }
         GiaiPhongDanhSachDangKy(dsLTC, *dsLTC.nodes[i]);
         delete dsLTC.nodes[i];
         dsLTC.nodes[i] = nullptr;

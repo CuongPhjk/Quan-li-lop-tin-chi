@@ -28,23 +28,24 @@ int main() {
     assert(byName[0]->sv.MASV == "SV3" && byName[1]->sv.MASV == "SV2");
     delete[] byName;
     assert(LaySinhVienTheoMa(data->dsLop, "L1", count) == sorted);
-    MangKetQua<PTRSV> theoTen;
-    LocSinhVien(data->dsLop, " l1 ", "", THU_TU_MAC_DINH, theoTen);
-    assert(theoTen.size() == 3 && theoTen[0] == originalHead && theoTen[0]->sv.MASV == "SV3"
+    int theoTenCount = 0;
+    PTRSV* theoTen = LocSinhVien(data->dsLop, " l1 ", "", THU_TU_MAC_DINH, theoTenCount);
+    assert(theoTenCount == 3 && theoTen[0] == originalHead && theoTen[0]->sv.MASV == "SV3"
         && theoTen[1]->sv.MASV == "SV2" && theoTen[2]->sv.MASV == "SV1");
-    MangKetQua<PTRSV> locTheoTen;
-    LocSinhVien(data->dsLop, "L1", " lE bInH ", THU_TU_MAC_DINH, locTheoTen);
-    assert(locTheoTen.size() == 1 && locTheoTen[0]->sv.MASV == "SV2");
-    MangKetQua<PTRSV> locTheoMa;
-    LocSinhVien(data->dsLop, "L1", "sv1", THU_TU_MAC_DINH, locTheoMa);
-    assert(locTheoMa.size() == 1 && locTheoMa[0] == sorted[0] && locTheoMa[0]->sv.MASV == "SV1");
+    int locTheoTenCount = 0;
+    PTRSV* locTheoTen = LocSinhVien(data->dsLop, "L1", " lE bInH ", THU_TU_MAC_DINH, locTheoTenCount);
+    assert(locTheoTenCount == 1 && locTheoTen[0]->sv.MASV == "SV2");
+    int locTheoMaCount = 0;
+    PTRSV* locTheoMa = LocSinhVien(data->dsLop, "L1", "sv1", THU_TU_MAC_DINH, locTheoMaCount);
+    assert(locTheoMaCount == 1 && locTheoMa[0] == sorted[0] && locTheoMa[0]->sv.MASV == "SV1");
     assert(LaySinhVienTheoMa(data->dsLop, "L1", count) == sorted);
     assert(data->dsLop.nodes[0].dssv == originalHead && originalHead->next == originalNext);
-    MangKetQua<PTRSV> ketQuaSinhVien;
-    LocSinhVien(data->dsLop, "L2", "", THU_TU_MAC_DINH, ketQuaSinhVien);
-    assert(ketQuaSinhVien.empty());
-    LocSinhVien(data->dsLop, "missing", "", THU_TU_MAC_DINH, ketQuaSinhVien);
-    assert(ketQuaSinhVien.empty());
+    int ketQuaSinhVienCount = 0;
+    PTRSV* ketQuaSinhVien = LocSinhVien(data->dsLop, "L2", "", THU_TU_MAC_DINH, ketQuaSinhVienCount);
+    assert(ketQuaSinhVienCount == 0);
+    GiaiPhongMang(ketQuaSinhVien, ketQuaSinhVienCount);
+    ketQuaSinhVien = LocSinhVien(data->dsLop, "missing", "", THU_TU_MAC_DINH, ketQuaSinhVienCount);
+    assert(ketQuaSinhVienCount == 0);
     assert(data->dsLop.dsTheoMa == sorted && data->dsLop.maLopDangGiu == "L1");
     assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu,
                            "L2", Sinhvien{"OUTSIDE", "Le", "An", "Nam", "0901234567"}, error));
@@ -75,6 +76,13 @@ int main() {
     assert(count == 1 && sorted[0]->sv.MASV == "ONLY");
     assert(LaySinhVienTheoMa(data->dsLop, "missing", count) == nullptr && count == 0);
     assert(LaySinhVienTheoMa(data->dsLop, "L2", count) == sorted && count == 1);
+    assert(XoaSinhVien(data->dsLop, data->dsLopTinChi, "ONLY", error));
+    bool lopTonTai = false;
+    assert(LaySinhVienTheoMa(data->dsLop, "L2", count, &lopTonTai) == nullptr && count == 0 && lopTonTai);
+    data->dsLop.maLopDangGiu = "L2";  // Giả lập mã lớp còn sót khi mảng đã rỗng.
+    assert(XoaLop(data->dsLop, " l2 ", error));
+    assert(data->dsLop.maLopDangGiu.empty() && data->dsLop.dsTheoMa == nullptr);
+    assert(LaySinhVienTheoMa(data->dsLop, "L2", count, &lopTonTai) == nullptr && count == 0 && !lopTonTai);
     sorted = LaySinhVienTheoMa(data->dsLop, "L1", count);
     data->clear();
     data->tenFileLopSinhVien = fileLopSinhVien.string();
@@ -91,10 +99,10 @@ int main() {
     sorted = LaySinhVienTheoMa(data->dsLop, "L1", count);
     assert(count == 31);
     data->clear();  // Dọn lần nữa để kiểm tra giải phóng an toàn.
-    GiaiPhongMangKetQua(theoTen);
-    GiaiPhongMangKetQua(locTheoTen);
-    GiaiPhongMangKetQua(locTheoMa);
-    GiaiPhongMangKetQua(ketQuaSinhVien);
+    GiaiPhongMang(theoTen, theoTenCount);
+    GiaiPhongMang(locTheoTen, locTheoTenCount);
+    GiaiPhongMang(locTheoMa, locTheoMaCount);
+    GiaiPhongMang(ketQuaSinhVien, ketQuaSinhVienCount);
     assert(std::filesystem::remove(fileLopSinhVien));
     return 0;
 }

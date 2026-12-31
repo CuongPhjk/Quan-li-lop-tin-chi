@@ -11,10 +11,7 @@ int main(int argc, char** argv) {
 
     QFile resource(":/ptit/styles/ptit.qss");
     if (resource.open(QIODevice::ReadOnly)) {
-        QString stylesheet = QString::fromUtf8(resource.readAll());
-        stylesheet.replace("__CHEVRON_DOWN_ICON__", ":/ptit/icons/chevron_down.svg");
-        stylesheet.replace("__CHEVRON_UP_ICON__", ":/ptit/icons/chevron_up.svg");
-        app.setStyleSheet(stylesheet);
+        app.setStyleSheet(QString::fromUtf8(resource.readAll()));
     }
     QString dataDirectory = parser.value(dataOption);
     if (dataDirectory.isEmpty()) {
@@ -26,6 +23,7 @@ int main(int argc, char** argv) {
     DS_LTC dsltc;
     DS_MON_HOC dsMonHoc;
     PhienBanDuLieu phienBan;
+    StackUndo undoStack;
     string tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi;
     string loi;
 
@@ -41,11 +39,12 @@ int main(int argc, char** argv) {
     int exitCode;
     {
         MainWindow window(dslop, dsltc, dsMonHoc, phienBan,
-                          tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi, loi);
+                          tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi, undoStack, loi);
         window.show();
         exitCode = app.exec();
     }
 
+    GiaiPhongStackUndo(undoStack);
     GiaiPhongDanhSachLopTinChi(dsltc, dsMonHoc.root);
     GiaiPhongDanhSachLop(dslop);
     GiaiPhongDanhSachMonHoc(dsMonHoc);

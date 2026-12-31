@@ -45,9 +45,7 @@ void MoRongMangTraCuuDangKy(DS_LTC& dsLTC) {
 }
 
 void GiaiPhongMangTraCuuDangKy(DS_LTC& dsLTC) {
-    delete[] dsLTC.dsTraCuu;
-    dsLTC.dsTraCuu = nullptr;
-    dsLTC.soLuongTraCuu = 0;
+    GiaiPhongMang(dsLTC.dsTraCuu, dsLTC.soLuongTraCuu);
     dsLTC.sucChuaTraCuu = 0;
     dsLTC.daTaoTraCuu = false;
 }
@@ -77,9 +75,9 @@ int TimViTriDangKyDauTien(DS_LTC& dsLTC, const string& maSV) {
     return -1;
 }
 
-PTRDK TimDangKy(DS_LTC& dsLTC, int maLopTC, const string& maSV, int& viTriChen) {
+PTRDK TimDangKy(DS_LTC& dsLTC, int maLopTC, const string& maSV) {
     ChuanBiMangTraCuuDangKy(dsLTC);
-    viTriChen = TimViTriChenDangKy(dsLTC, maSV, maLopTC);
+    const int viTriChen = TimViTriChenDangKy(dsLTC, maSV, maLopTC);
     if (viTriChen < dsLTC.soLuongTraCuu) {
         TraCuuDangKy& muc = dsLTC.dsTraCuu[viTriChen];
         if (muc.node->dk.MASV == maSV && muc.lopTinChi->MALOPTC == maLopTC)
@@ -285,7 +283,7 @@ bool LayDongDangKyTiepTheo(DS_LOP& dsLop, PTRDK& node, const string& tuKhoa,
 
 void GiaiPhongDanhSachDangKy(DS_LTC& dsLTC, Loptinchi& lop) {
     if (dsLTC.banNhap.maLopDangMo == lop.MALOPTC) BoBanNhapDiem(dsLTC.banNhap);
-    if (lop.dssvdk != nullptr) {
+    if (lop.dssvdk && dsLTC.daTaoTraCuu) {
         GiaiPhongMangTraCuuDangKy(dsLTC);
     }
     while (lop.dssvdk != nullptr) {

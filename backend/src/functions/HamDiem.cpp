@@ -55,18 +55,12 @@ void BoBanNhapDiem(BanNhapDiem& banNhap) {
     delete[] banNhap.bangDiem;
     delete[] banNhap.diemDangNhap;
     delete[] banNhap.dsDongDaSua;
-    banNhap.bangDiem = nullptr;
-    banNhap.diemDangNhap = nullptr;
-    banNhap.dsDongDaSua = nullptr;
-    banNhap.soDong = 0;
-    banNhap.soDongDaSua = 0;
-    banNhap.maLopDangMo = 0;
+    banNhap = BanNhapDiem{};
 }
 
 bool CoDiemChuaLuu(const BanNhapDiem& banNhap) {
     return banNhap.soDongDaSua > 0;
 }
-
 
 void LayHoTenBangDiem(DS_LOP& dsLop, const string& maSV, string& ho, string& ten) {
     PTRSV sinhVien = TimSinhVienTheoMa(dsLop, maSV);

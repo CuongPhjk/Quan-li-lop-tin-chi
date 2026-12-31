@@ -48,9 +48,8 @@ bool ThemLop(DS_LOP& dsLop, Lop lop, string& loi) {
     return true;
 }
 
-bool XoaLop(DS_LOP& dsLop, string maLop, string& loi) {
+bool XoaLopTaiViTri(DS_LOP& dsLop, int viTri, string& loi) {
     loi.clear();
-    int viTri = TimViTriLop(dsLop, maLop);
     if (viTri < 0) {
         loi = "Không tìm thấy lớp.";
         return false;
@@ -74,16 +73,13 @@ bool XoaLop(DS_LOP& dsLop, string maLop, string& loi) {
     return true;
 }
 
-bool HieuChinhLop(
-    DS_LOP& dsLop,
-    string maLop,
-    string tenLopMoi,
-    bool& daThayDoi,
-    string& loi
-) {
+bool XoaLop(DS_LOP& dsLop, string maLop, string& loi) {
+    return XoaLopTaiViTri(dsLop, TimViTriLop(dsLop, maLop), loi);
+}
+
+bool DoiTenLop(Lop* lop, const string& tenLopMoi, bool& daThayDoi, string& loi) {
     loi.clear();
     daThayDoi = false;
-    Lop* lop = TimLop(dsLop, maLop);
     if (lop == nullptr) {
         loi = "Không tìm thấy lớp.";
         return false;
@@ -110,26 +106,99 @@ bool NapDanhSachLopSinhVien(DS_LOP& dsLop, string& tenFileLopSinhVien, PhienBanD
     return true;
 }
 
-bool ThemVaLuuLop(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan, Lop lop,
-    string& loi) {
-    if (!ThemLop(dsLop, lop, loi)) return false;
-    ++phienBan.danhSachLop;
-    return GhiDanhSachLopSinhVien(tenFileLopSinhVien, dsLop, loi);
+bool LuuThemLop(DS_LOP& ds, const string& tep, const Lop& lop, string& loi) {
+    if (!ThemLop(ds, lop, loi)) return false;
+    if (GhiDanhSachLopSinhVien(tep, ds, loi)) return true;
+    string loiKhoiPhuc;
+    XoaLop(ds, lop.MALOP, loiKhoiPhuc);
+    return false;
 }
 
-bool XoaVaLuuLop(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan,
-    string maLop, string& loi) {
-    if (!XoaLop(dsLop, maLop, loi)) return false;
-    ++phienBan.danhSachLop;
-    return GhiDanhSachLopSinhVien(tenFileLopSinhVien, dsLop, loi);
+bool LuuXoaLop(DS_LOP& ds, const string& tep, const string& maLop,
+    Lop& cu, string& loi) {
+    const int viTri = TimViTriLop(ds, maLop);
+    if (viTri >= 0) cu = ds.nodes[viTri];
+    if (!XoaLopTaiViTri(ds, viTri, loi)) return false;
+    if (GhiDanhSachLopSinhVien(tep, ds, loi)) return true;
+    // Ghi tệp thất bại, trả danh sách lớp và mảng tra cứu về trạng thái trước khi xóa.
+    for (int i = ds.n; i > viTri; --i) ds.nodes[i] = ds.nodes[i - 1];
+    ds.nodes[viTri] = cu;
+    ++ds.n;
+    for (int i = 0; i < ds.soLuongTraCuu; ++i) {
+        if (ds.dsTraCuu[i].viTriLop >= viTri) ++ds.dsTraCuu[i].viTriLop;
+    }
+    return false;
 }
 
-bool CapNhatVaLuuLop(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan,
-    string maLop, string tenLopMoi, bool& daThayDoi, string& loi) {
-    if (!HieuChinhLop(dsLop, maLop, tenLopMoi, daThayDoi, loi)) return false;
+bool LuuSuaLop(DS_LOP& ds, const string& tep, const string& maLop,
+    const string& tenMoi, Lop& cu, bool& daThayDoi, string& loi) {
+    Lop* lop = TimLop(ds, maLop);
+    if (lop) cu = {lop->MALOP, lop->TENLOP};
+    if (!DoiTenLop(lop, tenMoi, daThayDoi, loi)) return false;
+    if (!daThayDoi || GhiDanhSachLopSinhVien(tep, ds, loi)) return true;
+    lop->TENLOP = cu.TENLOP;
+    daThayDoi = false;
+    return false;
+}
+
+bool ThemVaLuuLop(DS_LOP& ds, const string& tep, PhienBanDuLieu& phienBan,
+    Lop lop, StackUndo& stack, string& loi) {
+    if (!LuuThemLop(ds, tep, lop, loi)) return false;
+    ++phienBan.danhSachLop;
+    ThaoTac tt;
+    tt.loai = THEM_LOP;
+    tt.lop = new Lop(ds.nodes[ds.n - 1]);
+    PushUndo(stack, tt);
+    return true;
+}
+
+bool XoaVaLuuLop(DS_LOP& ds, const string& tep, PhienBanDuLieu& phienBan,
+    string maLop, StackUndo& stack, string& loi) {
+    Lop cu;
+    if (!LuuXoaLop(ds, tep, maLop, cu, loi)) return false;
+    ++phienBan.danhSachLop;
+    ThaoTac tt;
+    tt.loai = XOA_LOP;
+    tt.lop = new Lop(cu);
+    PushUndo(stack, tt);
+    return true;
+}
+
+bool CapNhatVaLuuLop(DS_LOP& ds, const string& tep, PhienBanDuLieu& phienBan,
+    string maLop, string tenMoi, bool& daThayDoi, StackUndo& stack, string& loi) {
+    Lop cu;
+    if (!LuuSuaLop(ds, tep, maLop, tenMoi, cu, daThayDoi, loi)) return false;
     if (!daThayDoi) return true;
     ++phienBan.danhSachLop;
-    return GhiDanhSachLopSinhVien(tenFileLopSinhVien, dsLop, loi);
+    ThaoTac tt;
+    tt.loai = SUA_LOP;
+    tt.lop = new Lop(cu);
+    PushUndo(stack, tt);
+    return true;
+}
+
+bool HoanTacLop(StackUndo& stack, DS_LOP& ds, const string& tep,
+    PhienBanDuLieu& phienBan, string& loi) {
+    const ThaoTac* tt = stack.top ? &stack.top->duLieu : nullptr;
+    Lop cu;
+    bool thayDoi;
+    switch (tt ? tt->loai : KHONG_CO) {
+        case THEM_LOP:
+            if (!LuuXoaLop(ds, tep, tt->lop->MALOP, cu, loi)) return false;
+            break;
+        case XOA_LOP:
+            if (!LuuThemLop(ds, tep, *tt->lop, loi)) return false;
+            break;
+        case SUA_LOP:
+            if (!LuuSuaLop(ds, tep, tt->lop->MALOP, tt->lop->TENLOP, cu, thayDoi, loi)) return false;
+            break;
+        default:
+            loi = "Không có thao tác lớp để hoàn tác.";
+            return false;
+    }
+    ++phienBan.danhSachLop;
+    BoThaoTacDau(stack);
+    return true;
 }
 
 // ==========================================
@@ -161,9 +230,7 @@ Lop* LocLop(const DS_LOP& dsLop, int& soKetQua, string tuKhoa) {
 
 void GiaiPhongDanhSachLop(DS_LOP& dsLop) {
     GiaiPhongThuTuSinhVien(dsLop);
-    delete[] dsLop.dsTraCuu;
-    dsLop.dsTraCuu = nullptr;
-    dsLop.soLuongTraCuu = 0;
+    GiaiPhongMang(dsLop.dsTraCuu, dsLop.soLuongTraCuu);
     dsLop.sucChuaTraCuu = 0;
     for (int i = 0; i < dsLop.n; ++i) {
         GiaiPhongDanhSachSinhVien(dsLop.nodes[i].dssv);

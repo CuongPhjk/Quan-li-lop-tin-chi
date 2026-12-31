@@ -2,9 +2,9 @@
 #include <cassert>
 #include <filesystem>
 #include <memory>
-#include "../../backend/src/KhaiBao.h"
 
 int main() {
+    StackUndo undoStack;
     auto data = std::make_unique<DuLieuKiemThu>();
     const auto fileLopSinhVien = std::filesystem::current_path() / "test_list_exports_students.txt";
     data->tenFileLopSinhVien = fileLopSinhVien.string();
@@ -27,8 +27,8 @@ int main() {
     assert(LayDanhSachSinhVien(data->dsLop, "missing", count) == nullptr && count == 0);
     string error;
     bool daThayDoi;
-    assert(ThemVaLuuMonHoc(data->dsMonHoc, data->dsLopTinChi, data->tenFileMonHoc, data->phienBanDuLieu, Monhoc{"MH2", "Mon hai", 3, 0}, error));
-    assert(ThemVaLuuMonHoc(data->dsMonHoc, data->dsLopTinChi, data->tenFileMonHoc, data->phienBanDuLieu, Monhoc{"MH1", "Mon mot", 3, 0}, error));
+    assert(ThemVaLuuMonHoc(data->dsMonHoc, data->dsLopTinChi, data->tenFileMonHoc, data->phienBanDuLieu, Monhoc{"MH2", "Mon hai", 3, 0}, undoStack, error));
+    assert(ThemVaLuuMonHoc(data->dsMonHoc, data->dsLopTinChi, data->tenFileMonHoc, data->phienBanDuLieu, Monhoc{"MH1", "Mon mot", 3, 0}, undoStack, error));
     treeMH* mh = LayDanhSachMonHoc(data->dsMonHoc.root, data->dsMonHoc.soMonHoc);
     assert(data->dsMonHoc.soMonHoc == 2 && mh[0]->mh.MAMH == "MH1" && mh[1]->mh.MAMH == "MH2");
     assert(mh[0] == TimMonHoc(data->dsMonHoc.root, "MH1"));
@@ -36,12 +36,12 @@ int main() {
     treeMH original = TimMonHoc(data->dsMonHoc.root, "MH1");
     assert(original != nullptr && original->mh.TENMH == "Mon Mot");
     assert(data->dsMonHoc.soMonHoc == 2);
-    assert(!ThemVaLuuMonHoc(data->dsMonHoc, data->dsLopTinChi, data->tenFileMonHoc, data->phienBanDuLieu, Monhoc{"MH1", "Duplicate", 3, 0}, error));
+    assert(!ThemVaLuuMonHoc(data->dsMonHoc, data->dsLopTinChi, data->tenFileMonHoc, data->phienBanDuLieu, Monhoc{"MH1", "Duplicate", 3, 0}, undoStack, error));
     assert(data->dsMonHoc.soMonHoc == 2);
-    assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, Lop{"L1", "Lop mot", nullptr}, error));
+    assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, Lop{"L1", "Lop mot", nullptr}, undoStack, error));
     assert(LayDanhSachSinhVien(data->dsLop, "L1", count) == nullptr && count == 0);
-    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", Sinhvien{"SV2", "Le", "An", "Nam", "0901234567"}, error));
-    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", Sinhvien{"SV1", "Le", "Binh", "Nam", "0901234567"}, error));
+    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", Sinhvien{"SV2", "Le", "An", "Nam", "0901234567"}, undoStack, error));
+    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", Sinhvien{"SV1", "Le", "Binh", "Nam", "0901234567"}, undoStack, error));
     int danhSachLopCount = 0;
     Lop* danhSachLop = LocLop(data->dsLop, danhSachLopCount);
     assert(danhSachLopCount == 1 && danhSachLop[0].MALOP == "L1" && danhSachLop[0].TENLOP == "Lop Mot");
@@ -79,14 +79,14 @@ int main() {
     assert(TimMonHoc(data->dsMonHoc.root, "MH1") == original);
     ketQuaMonHoc = LocMonHoc(data->dsMonHoc, ketQuaMonHocCount, "mon", 2, 0);
     assert(ketQuaMonHocCount == 0);
-    assert(CapNhatVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV1", Sinhvien{"SV1", "Le", "Zung", "Nam", "0912345678"}, daThayDoi, error));
+    assert(CapNhatVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV1", Sinhvien{"SV1", "Le", "Zung", "Nam", "0912345678"}, daThayDoi, undoStack, error));
     assert(data->dsLop.nodes[0].soSinhVien == 2);
-    assert(!ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", Sinhvien{"SV1", "Le", "An", "Nam", "0901234567"}, error));
+    assert(!ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", Sinhvien{"SV1", "Le", "An", "Nam", "0901234567"}, undoStack, error));
     assert(data->dsLop.nodes[0].soSinhVien == 2);
-    assert(XoaVaLuuSinhVien(data->dsLop, data->dsLopTinChi, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV1", error));
+    assert(XoaVaLuuSinhVien(data->dsLop, data->dsLopTinChi, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV1", undoStack, error));
     assert(data->dsLop.nodes[0].soSinhVien == 1);
-    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", Sinhvien{"SV1", "Le", "Binh", "Nam", "0901234567"}, error));
-    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, Loptinchi{0, "MH1", NienKhoaHienTai(), 1, 1, 1, 3, false, nullptr}, error));
+    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", Sinhvien{"SV1", "Le", "Binh", "Nam", "0901234567"}, undoStack, error));
+    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, Loptinchi{0, "MH1", NienKhoaHienTai(), 1, 1, 1, 3, false, nullptr}, undoStack, error));
     assert(DangKyLopTinChi(data->dsLopTinChi, data->dsLop, 1, "SV2", error));
     int ltcCount = 0;
     Loptinchi** ltc = LocLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, "", "", 0, 0, ltcCount);
@@ -96,8 +96,7 @@ int main() {
     assert(LayTenMonHoc(data->dsMonHoc.root, ltc[0]->MAMH) == "Mon Mot");
     assert(LayTenMonHoc(data->dsMonHoc.root, "MH3") == "MH3");
     assert(TimLopTinChiTheoMa(data->dsLopTinChi, 1) == data->dsLopTinChi.nodes[0]);
-    int viTriDangKy;
-    assert(TimDangKy(data->dsLopTinChi, 1, "SV2", viTriDangKy) == data->dsLopTinChi.nodes[0]->dssvdk);
+    assert(TimDangKy(data->dsLopTinChi, 1, "SV2") == data->dsLopTinChi.nodes[0]->dssvdk);
     string maSVDuyet = "sv2";
     int viTriLopDuyet = 0;
     int viTriDangKyDuyet = BatDauDuyetLopDangKy(data->dsLopTinChi, maSVDuyet);
@@ -153,7 +152,7 @@ int main() {
     assert(!LayDongDangKyTiepTheo(data->dsLop, nodeDangKy, tuKhoaDangKy, lopDaHuy,
                                  maSVDangKy, hoTenDangKy, trangThaiDangKy, conHieuLuc, error));
     assert(error.empty() && nodeDangKy == nullptr && tongSoDangKy == 1);
-    assert(!XoaVaLuuSinhVien(data->dsLop, data->dsLopTinChi, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV2", error));
+    assert(!XoaVaLuuSinhVien(data->dsLop, data->dsLopTinChi, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV2", undoStack, error));
     assert(data->dsLop.nodes[0].soSinhVien == 2);
     assert(data->dsLopTinChi.daTaoTraCuu);
     GiaiPhongDanhSachDangKy(data->dsLopTinChi, *data->dsLopTinChi.nodes[0]);
@@ -165,7 +164,7 @@ int main() {
     GiaiPhongDanhSachDangKy(data->dsLopTinChi, *data->dsLopTinChi.nodes[0]);
     assert(DangKyLopTinChi(data->dsLopTinChi, data->dsLop, 1, "SV1", error));
     // Tạo trạng thái đăng ký đã hủy cho dữ liệu kiểm thử.
-    TimDangKy(data->dsLopTinChi, 1, "SV1", viTriDangKy)->dk.HUYDK = true;
+    TimDangKy(data->dsLopTinChi, 1, "SV1")->dk.HUYDK = true;
     --data->dsLopTinChi.nodes[0]->soDangKyHieuLuc;
     assert(DangKyLopTinChi(data->dsLopTinChi, data->dsLop, 1, "SV2", error));
     data->dsLopTinChi.nodes[0]->HUYLOP = true;
@@ -201,10 +200,10 @@ int main() {
     assert(nodeDangKy == nullptr);
     assert(SinhVienDaDangKy(data->dsLopTinChi, "SV1"));
     assert(SinhVienDaDangKy(data->dsLopTinChi, "SV2"));
-    assert(!XoaVaLuuSinhVien(data->dsLop, data->dsLopTinChi, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV1", error));
-    assert(!XoaVaLuuSinhVien(data->dsLop, data->dsLopTinChi, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV2", error));
+    assert(!XoaVaLuuSinhVien(data->dsLop, data->dsLopTinChi, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV1", undoStack, error));
+    assert(!XoaVaLuuSinhVien(data->dsLop, data->dsLopTinChi, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV2", undoStack, error));
     const auto year = NienKhoaHienTai();
-    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, Loptinchi{0, "MH1", year, 1, 2, 1, 3, false, nullptr}, error));
+    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, Loptinchi{0, "MH1", year, 1, 2, 1, 3, false, nullptr}, undoStack, error));
     int underfilledCount = 0;
     Loptinchi** underfilled = LayLopThieuSiSo(data->dsLopTinChi, year, 1, underfilledCount);
     assert(underfilledCount == 1 && underfilled[0] == TimLopTinChiTheoMa(data->dsLopTinChi, 2));
@@ -212,20 +211,20 @@ int main() {
     int chuaXacNhanCount = 0;
     Loptinchi** chuaXacNhan = nullptr;
     int phienBanTruocHuy = data->phienBanDuLieu.lopTinChi;
-    assert(!HuyVaLuuLopThieuSiSo(data->dsLopTinChi, data->tenFileLopTinChi, data->phienBanDuLieu, chuaXacNhan, chuaXacNhanCount, error));
+    assert(!HuyVaLuuLopThieuSiSo(data->dsLopTinChi, data->tenFileLopTinChi, data->phienBanDuLieu, chuaXacNhan, chuaXacNhanCount, undoStack, error));
     assert(!underfilled[0]->HUYLOP && data->phienBanDuLieu.lopTinChi == phienBanTruocHuy);
-    assert(HuyVaLuuLopThieuSiSo(data->dsLopTinChi, data->tenFileLopTinChi, data->phienBanDuLieu, underfilled, underfilledCount, error));
+    assert(HuyVaLuuLopThieuSiSo(data->dsLopTinChi, data->tenFileLopTinChi, data->phienBanDuLieu, underfilled, underfilledCount, undoStack, error));
     assert(underfilled[0]->HUYLOP);
     int ketQuaLopThieuSiSoCount = 0;
     Loptinchi** ketQuaLopThieuSiSo = LayLopThieuSiSo(data->dsLopTinChi, year, 1, ketQuaLopThieuSiSoCount);
     assert(ketQuaLopThieuSiSoCount == 0);
 
     const string olderYear = "2000-2001";
-    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, Loptinchi{0, "MH2", year, 2, 3, 1, 3}, error));
-    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, Loptinchi{0, "MH2", year, 1, 3, 1, 3}, error));
-    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, Loptinchi{0, "MH1", year, 1, 4, 1, 3}, error));
-    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, Loptinchi{0, "MH1", year, 1, 3, 1, 3}, error));
-    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, Loptinchi{0, "MH2", olderYear, 2, 3, 1, 3}, error));
+    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, Loptinchi{0, "MH2", year, 2, 3, 1, 3}, undoStack, error));
+    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, Loptinchi{0, "MH2", year, 1, 3, 1, 3}, undoStack, error));
+    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, Loptinchi{0, "MH1", year, 1, 4, 1, 3}, undoStack, error));
+    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, Loptinchi{0, "MH1", year, 1, 3, 1, 3}, undoStack, error));
+    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, Loptinchi{0, "MH2", olderYear, 2, 3, 1, 3}, undoStack, error));
     int yearsCount = 0;
     string* years = LayNienKhoa(data->dsLopTinChi, yearsCount, true);
     assert(yearsCount == 2 && years[0] == year && years[1] == olderYear);
@@ -279,7 +278,7 @@ int main() {
     const auto fileHuy = fs::current_path() / "test_huy_lop_thieu_si_so.txt";
     data->tenFileLopTinChi = fileHuy.u8string();
     const auto phienBan = data->phienBanDuLieu.lopTinChi;
-    assert(HuyVaLuuLopThieuSiSo(data->dsLopTinChi, data->tenFileLopTinChi, data->phienBanDuLieu, thieuSiSo, thieuSiSoCount, error));
+    assert(HuyVaLuuLopThieuSiSo(data->dsLopTinChi, data->tenFileLopTinChi, data->phienBanDuLieu, thieuSiSo, thieuSiSoCount, undoStack, error));
     assert(thieuSiSo == mangXemTruoc && thieuSiSo[0]->HUYLOP && thieuSiSo[1]->HUYLOP);
     assert(data->phienBanDuLieu.lopTinChi == phienBan + 1);
     assert(!TimLopTinChiTheoMa(data->dsLopTinChi, 4)->HUYLOP);
@@ -339,5 +338,6 @@ int main() {
     assert(std::filesystem::remove(fileLopSinhVien));
     assert(std::filesystem::remove(fileMonHoc));
     assert(std::filesystem::remove(fileLopTinChiBanDau));
+    GiaiPhongStackUndo(undoStack);
     return 0;
 }

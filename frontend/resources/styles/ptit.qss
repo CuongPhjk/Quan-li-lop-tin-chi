@@ -1,18 +1,3 @@
-/* ===================================================================
-   PTIT CREDIT STUDENT MANAGEMENT SYSTEM - QSS THEME (ptit.qss)
-   Học viện Công nghệ Bưu chính Viễn thông - Hệ thống Quản lý Tín chỉ
-   Bảng màu chủ đạo:
-     - PTIT Red:       #c8102e / #d32f2f / #ff3b30
-     - Navy Brand:     #12345b / #1a406e / #0f2b4c
-     - Primary Blue:   #2d7dd2 / #1d68b8
-     - Background:     #f8fafc / #f1f5f9 / #ffffff
-     - Surface/Border: #e2e8f0 / #d8e2ef / #cbd5e1
-     - Text Slate:     #0f172a / #1e293b / #475569 / #64748b
-     - Success:        #10b981 / #059669
-     - Warning:        #f59e0b / #d97706
-     - Danger:         #ef4444 / #dc2626
-   =================================================================== */
-
 /* --- CẤU HÌNH CHUNG TOÀN ỨNG DỤNG --- */
 * {
     font-family: "Segoe UI", "SF Pro Display", -apple-system, "Roboto", "Helvetica Neue", Arial, sans-serif;
@@ -139,7 +124,7 @@ QComboBox::drop-down {
 }
 
 QComboBox::down-arrow {
-    image: url("__CHEVRON_DOWN_ICON__");
+    image: url(":/ptit/icons/chevron_down.svg");
     border: none;
     width: 20px;
     height: 14px;
@@ -194,7 +179,7 @@ QSpinBox::up-button:hover {
 }
 
 QSpinBox::up-arrow {
-    image: url("__CHEVRON_UP_ICON__");
+    image: url(":/ptit/icons/chevron_up.svg");
     width: 20px;
     height: 14px;
 }
@@ -213,7 +198,7 @@ QSpinBox::down-button:hover {
 }
 
 QSpinBox::down-arrow {
-    image: url("__CHEVRON_DOWN_ICON__");
+    image: url(":/ptit/icons/chevron_down.svg");
     width: 20px;
     height: 14px;
 }
@@ -357,14 +342,14 @@ QRadioButton::indicator:checked:hover {
 }
 
 /* --- CARD CONTAINERS & PANELS --- */
-QFrame#statCard, QFrame.statCard {
+QFrame#statCard {
     background-color: #ffffff;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
     padding: 16px;
 }
 
-QFrame#statCard:hover, QFrame.statCard:hover {
+QFrame#statCard:hover {
     border-color: #2d7dd2;
 }
 
@@ -391,19 +376,4 @@ QMenu::separator {
     height: 1px;
     background-color: #e2e8f0;
     margin: 4px 8px;
-}
-
-/* --- TOPBAR COMPONENT --- */
-#topbar {
-    background-color: #ffffff;
-    border-bottom: 1px solid #e2e8f0;
-}
-
-/* --- NOTIFICATION & TOAST COMPONENT --- */
-QFrame#toastFrame {
-    border-radius: 10px;
-}
-
-NotificationBanner {
-    border-radius: 8px;
 }

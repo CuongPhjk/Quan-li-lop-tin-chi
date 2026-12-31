@@ -2,19 +2,19 @@
 #include <cassert>
 #include <filesystem>
 #include <memory>
-#include "../../backend/src/KhaiBao.h"
 
 int main() {
+    StackUndo undoStack;
     auto data = std::make_unique<DuLieuKiemThu>();
     const auto fileLopSinhVien = std::filesystem::current_path() / "test_student_sorting_students.txt";
     data->tenFileLopSinhVien = fileLopSinhVien.string();
     string error;
     bool daThayDoi;
-    assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, Lop{"L1", "Lop mot"}, error));
-    assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, Lop{"L2", "Lop hai"}, error));
-    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", Sinhvien{"SV3", "Le", "An", "Nam", "0901234567"}, error));
-    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", Sinhvien{"SV1", "Le", "Cuong", "Nam", "0901234567"}, error));
-    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", Sinhvien{"SV2", "Le", "Binh", "Nam", "0901234567"}, error));
+    assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, Lop{"L1", "Lop mot"}, undoStack, error));
+    assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, Lop{"L2", "Lop hai"}, undoStack, error));
+    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", Sinhvien{"SV3", "Le", "An", "Nam", "0901234567"}, undoStack, error));
+    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", Sinhvien{"SV1", "Le", "Cuong", "Nam", "0901234567"}, undoStack, error));
+    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", Sinhvien{"SV2", "Le", "Binh", "Nam", "0901234567"}, undoStack, error));
     int count;
     PTRSV originalHead = data->dsLop.nodes[0].dssv;
     PTRSV originalNext = originalHead->next;
@@ -48,13 +48,13 @@ int main() {
     assert(ketQuaSinhVienCount == 0);
     assert(data->dsLop.dsTheoMa == sorted && data->dsLop.maLopDangGiu == "L1");
     assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu,
-                           "L2", Sinhvien{"OUTSIDE", "Le", "An", "Nam", "0901234567"}, error));
+                           "L2", Sinhvien{"OUTSIDE", "Le", "An", "Nam", "0901234567"}, undoStack, error));
     assert(data->dsLop.dsTheoMa == sorted && TimSinhVienTheoMa(data->dsLop, "OUTSIDE") != nullptr);
     assert(XoaVaLuuSinhVien(data->dsLop, data->dsLopTinChi, data->tenFileLopSinhVien,
-                          data->phienBanDuLieu, "OUTSIDE", error));
+                          data->phienBanDuLieu, "OUTSIDE", undoStack, error));
     assert(data->dsLop.dsTheoMa == sorted && TimSinhVienTheoMa(data->dsLop, "OUTSIDE") == nullptr);
     // Editing fields, even moving a node in the linked list, preserves node addresses.
-    assert(CapNhatVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV3", Sinhvien{"SV3", "Le", "Zung", "Nam", "0912345678"}, daThayDoi, error));
+    assert(CapNhatVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV3", Sinhvien{"SV3", "Le", "Zung", "Nam", "0912345678"}, daThayDoi, undoStack, error));
     assert(LaySinhVienTheoMa(data->dsLop, "L1", count) == sorted);
     assert(sorted[2] == originalHead && sorted[2]->sv.TEN == "Zung");
     assert(data->dsLop.nodes[0].dssv->sv.MASV == "SV2");
@@ -71,7 +71,7 @@ int main() {
     assert(data->dsLop.dsTheoMa == sorted && data->dsLop.soLuongTheoMa == 3 && data->dsLop.maLopDangGiu == "L1");
     assert(LaySinhVienTheoMa(data->dsLop, "missing", count) == nullptr && count == 0);
     assert(LaySinhVienTheoMa(data->dsLop, "L1", count) == sorted && count == 3);
-    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L2", Sinhvien{"ONLY", "Le", "An", "Nam", "0901234567"}, error));
+    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L2", Sinhvien{"ONLY", "Le", "An", "Nam", "0901234567"}, undoStack, error));
     sorted = LaySinhVienTheoMa(data->dsLop, "L2", count);
     assert(count == 1 && sorted[0]->sv.MASV == "ONLY");
     assert(LaySinhVienTheoMa(data->dsLop, "missing", count) == nullptr && count == 0);
@@ -87,9 +87,9 @@ int main() {
     data->clear();
     data->tenFileLopSinhVien = fileLopSinhVien.string();
     assert(LaySinhVienTheoMa(data->dsLop, "L1", count) == nullptr && count == 0);
-    assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, Lop{"L1", "New class"}, error));
+    assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, Lop{"L1", "New class"}, undoStack, error));
     for (int i = 30; i >= 0; --i) {
-        assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", Sinhvien{"CODE" + to_string(i), "Le", "An", "Nam", "0901234567"}, error));
+        assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", Sinhvien{"CODE" + to_string(i), "Le", "An", "Nam", "0901234567"}, undoStack, error));
     }
     sorted = LaySinhVienTheoMa(data->dsLop, "L1", count);
     assert(count == 31);
@@ -104,5 +104,6 @@ int main() {
     GiaiPhongMang(locTheoMa, locTheoMaCount);
     GiaiPhongMang(ketQuaSinhVien, ketQuaSinhVienCount);
     assert(std::filesystem::remove(fileLopSinhVien));
+    GiaiPhongStackUndo(undoStack);
     return 0;
 }

@@ -1,6 +1,6 @@
 #include "../KhaiBao.h"
 #include "../utils/MergeSort.h"
-using namespace std;
+#include <utility>
 
 // ==========================================
 // CHUẨN HÓA, TÌM KIẾM VÀ THAO TÁC CÂY NHỊ PHÂN
@@ -11,86 +11,40 @@ Monhoc ChuanHoaMonHoc(const Monhoc& monHoc) {
             monHoc.STCLT, monHoc.STCTH};
 }
 
-treeMH TimMonHoc(treeMH root, const string& maMH)
-{
-    while (root != nullptr)
-    {
-        if (maMH == root->mh.MAMH)
-            return root;
-
-        if (maMH < root->mh.MAMH)
-            root = root->left;
-        else
-            root = root->right;
+// Trả về liên kết trong cây để có thể gắn lại đúng node khi ghi tệp thất bại.
+treeMH& TimNhanhMonHoc(treeMH& root, const string& maMH) {
+    treeMH* nhanh = &root;
+    while (*nhanh && (*nhanh)->mh.MAMH != maMH) {
+        nhanh = maMH < (*nhanh)->mh.MAMH ? &(*nhanh)->left : &(*nhanh)->right;
     }
-
-    return nullptr;
+    return *nhanh;
 }
 
-treeMH ThemNodeMonHoc(treeMH& root, const Monhoc& monHoc)
-{
-    if (root == nullptr)
-    {
-        root = new nodeMH{monHoc, nullptr, nullptr};
-        return root;
-    }
-    if (monHoc.MAMH < root->mh.MAMH)
-        return ThemNodeMonHoc(root->left, monHoc);
-
-    if (monHoc.MAMH > root->mh.MAMH)
-        return ThemNodeMonHoc(root->right, monHoc);
-    return nullptr;
+treeMH TimMonHoc(treeMH root, const string& maMH) {
+    return TimNhanhMonHoc(root, maMH);
 }
 
-treeMH TachNodeTheMang(treeMH& root)
-{
-    if (root->left != nullptr)
-        return TachNodeTheMang(root->left);
-
-    treeMH nodeTheMang = root;
-    root = root->right;
-    nodeTheMang->right = nullptr;
-    return nodeTheMang;
+bool KiemTraXoaMon(treeMH root, treeMH node, string& loi) {
+    loi.clear();
+    if (!root) loi = "Danh sách môn học đang rỗng.";
+    else if (!node) loi = "Không tìm thấy môn học.";
+    else if (node->mh.soLopTinChi > 0) loi = "Môn học đang được sử dụng trong lớp tín chỉ.";
+    return loi.empty();
 }
 
-bool XoaNodeMonHoc(treeMH& root, const string& maMH, string& loi)
-{
-    if (root == nullptr) {
-        loi = "Không tìm thấy môn học.";
-        return false;
-    }
+// Nếu có hai con, đổi dữ liệu với node nhỏ nhất bên phải trước khi tách.
+treeMH& NhanhCanTach(treeMH& node) {
+    if (!node->left || !node->right) return node;
+    treeMH* theMang = &node->right;
+    while ((*theMang)->left) theMang = &(*theMang)->left;
+    swap(node->mh, (*theMang)->mh);
+    return *theMang;
+}
 
-    if (maMH < root->mh.MAMH)
-        return XoaNodeMonHoc(root->left, maMH, loi);
-
-    if (maMH > root->mh.MAMH)
-        return XoaNodeMonHoc(root->right, maMH, loi);
-
-    if (root->mh.soLopTinChi > 0) {
-        loi = "Môn học đang được sử dụng trong lớp tín chỉ.";
-        return false;
-    }
-
-    if (root->left == nullptr)
-    {
-        treeMH temp = root;
-        root = root->right;
-        delete temp;
-        return true;
-    }
-
-    if (root->right == nullptr)
-    {
-        treeMH temp = root;
-        root = root->left;
-        delete temp;
-        return true;
-    }
-
-    treeMH nodeTheMang = TachNodeTheMang(root->right);
-    root->mh = nodeTheMang->mh;
-    delete nodeTheMang;
-    return true;
+treeMH TachNodeMonHoc(treeMH& nhanh) {
+    treeMH node = nhanh;
+    nhanh = node->left ? node->left : node->right;
+    return node;
 }
 
 // ==========================================
@@ -125,11 +79,12 @@ void GiaiPhongDanhSachMonHoc(DS_MON_HOC& dsMonHoc) {
 bool ThemMonHoc(treeMH& root, int& n, const DS_LTC& dsLTC, Monhoc monHoc, string& loi) {
     loi.clear();
     Monhoc monHocChuanHoa = ChuanHoaMonHoc(monHoc);
-    treeMH monMoi = ThemNodeMonHoc(root, monHocChuanHoa);
-    if (monMoi == nullptr) {
+    treeMH& monMoi = TimNhanhMonHoc(root, monHocChuanHoa.MAMH);
+    if (monMoi != nullptr) {
         loi = "Mã môn học đã tồn tại.";
         return false;
     }
+    monMoi = new nodeMH{monHocChuanHoa, nullptr, nullptr};
     // Tệp lớp tín chỉ cũ có thể đã chứa mã môn vừa được bổ sung.
     for (int i = 0; i < dsLTC.n; ++i) {
         if (dsLTC.nodes[i]->MAMH == monHocChuanHoa.MAMH) {
@@ -147,52 +102,20 @@ bool XoaMonHoc(
     string& loi
 )
 {
-    loi.clear();
-
-    if (root == nullptr)
-    {
-        loi = "Danh sách môn học đang rỗng.";
-        return false;
-    }
-
-    maMH = ChuanHoaMa(maMH);
-    if (!XoaNodeMonHoc(root, maMH, loi)) return false;
+    treeMH& node = TimNhanhMonHoc(root, ChuanHoaMa(maMH));
+    if (!KiemTraXoaMon(root, node, loi)) return false;
+    delete TachNodeMonHoc(NhanhCanTach(node));
     --n;
     return true;
 }
 
-bool HieuChinhMonHoc(
-    treeMH& root,
-    string maMH,
-    Monhoc duLieuMoi,
-    bool& daThayDoi,
-    bool& doiTen,
-    string& loi
-) {
-    loi.clear();
-    daThayDoi = false;
-    doiTen = false;
-    Monhoc monHocChuanHoa = duLieuMoi;
-    monHocChuanHoa.MAMH = maMH;
-    monHocChuanHoa = ChuanHoaMonHoc(monHocChuanHoa);
-    if (root == nullptr) {
-        loi = "Danh sách môn học đang rỗng.";
-        return false;
-    }
-    treeMH monHocCanSua = TimMonHoc(root, monHocChuanHoa.MAMH);
-    if (monHocCanSua == nullptr) {
-        loi = "Không tìm thấy môn học.";
-        return false;
-    }
-    Monhoc& monHocHienTai = monHocCanSua->mh;
-    doiTen = monHocHienTai.TENMH != monHocChuanHoa.TENMH;
-    if (!doiTen && monHocHienTai.STCLT == monHocChuanHoa.STCLT && monHocHienTai.STCTH == monHocChuanHoa.STCTH) {
-        return true;
-    }
-    monHocHienTai.TENMH = monHocChuanHoa.TENMH;
-    monHocHienTai.STCLT = monHocChuanHoa.STCLT;
-    monHocHienTai.STCTH = monHocChuanHoa.STCTH;
-    daThayDoi = true;
+bool HieuChinhMonHoc(Monhoc& mon, const Monhoc& moi, bool& doiTen) {
+    const string ten = ChuanHoa(moi.TENMH);
+    doiTen = mon.TENMH != ten;
+    if (!doiTen && mon.STCLT == moi.STCLT && mon.STCTH == moi.STCTH) return false;
+    mon.TENMH = ten;
+    mon.STCLT = moi.STCLT;
+    mon.STCTH = moi.STCTH;
     return true;
 }
 
@@ -211,31 +134,122 @@ bool NapDanhSachMonHoc(DS_MON_HOC& dsMonHoc, const DS_LTC& dsLTC,
     return true;
 }
 
-bool ThemVaLuuMonHoc(DS_MON_HOC& dsMonHoc, const DS_LTC& dsLTC,
-    const string& tenFileMonHoc, PhienBanDuLieu& phienBan, Monhoc monHoc, string& loi) {
-    if (!ThemMonHoc(dsMonHoc.root, dsMonHoc.soMonHoc, dsLTC, monHoc, loi)) return false;
-    GiaiPhongMonHocTheoTen(dsMonHoc);
-    ++phienBan.monHoc;
-    return GhiDanhSachMonHoc(tenFileMonHoc, dsMonHoc.root, loi);
-}
-
-bool XoaVaLuuMonHoc(DS_MON_HOC& dsMonHoc, const string& tenFileMonHoc, PhienBanDuLieu& phienBan, string maMH, string& loi) {
-    if (!XoaMonHoc(dsMonHoc.root, dsMonHoc.soMonHoc, maMH, loi)) return false;
-    GiaiPhongMonHocTheoTen(dsMonHoc);
-    ++phienBan.monHoc;
-    return GhiDanhSachMonHoc(tenFileMonHoc, dsMonHoc.root, loi);
-}
-
-bool CapNhatVaLuuMonHoc(DS_MON_HOC& dsMonHoc, const string& tenFileMonHoc,
-    PhienBanDuLieu& phienBan, string maMH, Monhoc duLieuMoi, bool& daThayDoi, string& loi) {
-    bool doiTen;
-    if (!HieuChinhMonHoc(dsMonHoc.root, maMH, duLieuMoi, daThayDoi, doiTen, loi)) {
+// Các hàm dưới đây dùng chung cho thao tác trên giao diện và hoàn tác.
+// Chỉ lớp hàm ...VaLuu... mới đẩy lịch sử vào stack.
+bool LuuThemMon(DS_MON_HOC& ds, const DS_LTC& dsLTC, const string& tep,
+    Monhoc& mon, string& loi) {
+    if (!ThemMonHoc(ds.root, ds.soMonHoc, dsLTC, mon, loi)) return false;
+    treeMH& la = TimNhanhMonHoc(ds.root, ChuanHoaMa(mon.MAMH));
+    mon = la->mh;
+    if (!GhiDanhSachMonHoc(tep, ds.root, loi)) {
+        delete la;
+        la = nullptr;
+        --ds.soMonHoc;
         return false;
     }
+    GiaiPhongMonHocTheoTen(ds);
+    return true;
+}
+
+bool LuuXoaMon(DS_MON_HOC& ds, const string& tep, const string& maMH,
+    Monhoc& cu, string& loi) {
+    treeMH& node = TimNhanhMonHoc(ds.root, ChuanHoaMa(maMH));
+    if (!KiemTraXoaMon(ds.root, node, loi)) return false;
+    treeMH& nhanh = NhanhCanTach(node);
+    treeMH daTach = TachNodeMonHoc(nhanh);
+    if (!GhiDanhSachMonHoc(tep, ds.root, loi)) {
+        nhanh = daTach;
+        if (node != daTach) swap(node->mh, daTach->mh);
+        return false;
+    }
+    cu = daTach->mh;
+    delete daTach;
+    --ds.soMonHoc;
+    GiaiPhongMonHocTheoTen(ds);
+    return true;
+}
+
+bool LuuSuaMon(DS_MON_HOC& ds, const string& tep, string maMH,
+    const Monhoc& moi, Monhoc& cu, bool& daThayDoi, string& loi) {
+    treeMH node = TimMonHoc(ds.root, ChuanHoaMa(maMH));
+    loi.clear();
+    if (!node) {
+        daThayDoi = false;
+        loi = ds.root ? "Không tìm thấy môn học." : "Danh sách môn học đang rỗng.";
+        return false;
+    }
+    cu = node->mh;
+    bool doiTen;
+    daThayDoi = HieuChinhMonHoc(node->mh, moi, doiTen);
     if (!daThayDoi) return true;
-    if (doiTen) GiaiPhongMonHocTheoTen(dsMonHoc);
+    if (!GhiDanhSachMonHoc(tep, ds.root, loi)) {
+        node->mh = cu;
+        daThayDoi = false;
+        return false;
+    }
+    if (doiTen) GiaiPhongMonHocTheoTen(ds);
+    return true;
+}
+
+bool ThemVaLuuMonHoc(DS_MON_HOC& ds, const DS_LTC& dsLTC, const string& tep,
+    PhienBanDuLieu& phienBan, Monhoc mon, StackUndo& stack, string& loi) {
+    if (!LuuThemMon(ds, dsLTC, tep, mon, loi)) return false;
     ++phienBan.monHoc;
-    return GhiDanhSachMonHoc(tenFileMonHoc, dsMonHoc.root, loi);
+    ThaoTac tt;
+    tt.loai = THEM_MON;
+    tt.mon = new Monhoc(mon);
+    PushUndo(stack, tt);
+    return true;
+}
+
+bool XoaVaLuuMonHoc(DS_MON_HOC& ds, const string& tep, PhienBanDuLieu& phienBan,
+    string maMH, StackUndo& stack, string& loi) {
+    Monhoc cu;
+    if (!LuuXoaMon(ds, tep, maMH, cu, loi)) return false;
+    ++phienBan.monHoc;
+    ThaoTac tt;
+    tt.loai = XOA_MON;
+    tt.mon = new Monhoc(cu);
+    PushUndo(stack, tt);
+    return true;
+}
+
+bool CapNhatVaLuuMonHoc(DS_MON_HOC& ds, const string& tep, PhienBanDuLieu& phienBan,
+    string maMH, Monhoc moi, bool& daThayDoi, StackUndo& stack, string& loi) {
+    Monhoc cu;
+    if (!LuuSuaMon(ds, tep, maMH, moi, cu, daThayDoi, loi)) return false;
+    if (!daThayDoi) return true;
+    ++phienBan.monHoc;
+    ThaoTac tt;
+    tt.loai = SUA_MON;
+    tt.mon = new Monhoc(cu);
+    PushUndo(stack, tt);
+    return true;
+}
+
+bool HoanTacMonHoc(StackUndo& stack, DS_MON_HOC& ds, const DS_LTC& dsLTC,
+    const string& tep, PhienBanDuLieu& phienBan, string& loi) {
+    const ThaoTac* tt = stack.top ? &stack.top->duLieu : nullptr;
+    Monhoc cu;
+    bool thayDoi;
+    switch (tt ? tt->loai : KHONG_CO) {
+        case THEM_MON:
+            if (!LuuXoaMon(ds, tep, tt->mon->MAMH, cu, loi)) return false;
+            break;
+        case XOA_MON:
+            cu = *tt->mon;
+            if (!LuuThemMon(ds, dsLTC, tep, cu, loi)) return false;
+            break;
+        case SUA_MON:
+            if (!LuuSuaMon(ds, tep, tt->mon->MAMH, *tt->mon, cu, thayDoi, loi)) return false;
+            break;
+        default:
+            loi = "Không có thao tác môn học để hoàn tác.";
+            return false;
+    }
+    ++phienBan.monHoc;
+    BoThaoTacDau(stack);
+    return true;
 }
 
 // ==========================================
@@ -266,10 +280,6 @@ bool MonHocDungTruoc(treeMH a, treeMH b) {
     int ketQua = SoSanhKhongPhanBietHoaThuong(a->mh.TENMH, b->mh.TENMH);
     if (ketQua != 0) return ketQua < 0;
     return a->mh.MAMH < b->mh.MAMH;
-}
-
-void SapXepConTroMonHocTheoTen(treeMH danhSach[], int soLuong) {
-    MergeSort(danhSach, soLuong, MonHocDungTruoc);
 }
 
 bool MonHocPhuHopBoLoc(const Monhoc& mon, const string& tuKhoa, int lyThuyet, int thucHanh) {
@@ -307,7 +317,7 @@ treeMH* LocMonHoc(DS_MON_HOC& dsMonHoc, int& soKetQua,
 
     if (dsMonHoc.theoTen == nullptr) {
         dsMonHoc.theoTen = LayDanhSachMonHoc(dsMonHoc.root, soMonHoc);
-        SapXepConTroMonHocTheoTen(dsMonHoc.theoTen, soMonHoc);
+        MergeSort(dsMonHoc.theoTen, soMonHoc, MonHocDungTruoc);
     }
     treeMH* danhSach = dsMonHoc.theoTen;
     bool giamDan = thuTu == THU_TU_GIAM_DAN;

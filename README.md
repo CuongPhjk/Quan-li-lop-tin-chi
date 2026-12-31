@@ -35,6 +35,12 @@ backend/data/ → Ba tệp môn học, lớp và sinh viên, lớp tín chỉ
 
 Mảng tra cứu sinh viên và đăng ký hỗ trợ tìm nhị phân. Khi tìm hoặc lọc lớp tín chỉ theo niên khóa, học kỳ, môn học và nhóm, backend duyệt mảng lớp tín chỉ theo mã lớp. Khi xem danh sách một lớp theo mã sinh viên, backend dùng Merge Sort trên mảng con trỏ riêng. Danh sách liên kết gốc vẫn giữ thứ tự theo tên.
 
+## Hoàn tác
+
+Nhấn **Hoàn tác** ở góc trên bên phải hoặc **Ctrl+Z** để hoàn tác lần thêm, sửa, xóa gần nhất trên trang môn học, lớp, sinh viên hoặc lớp tín chỉ. Một lần hủy nhiều lớp thiếu sĩ số được tính là một thao tác. Trong ô nhập liệu, **Ctrl+Z** dùng để sửa nội dung đang nhập.
+
+Stack là danh sách liên kết đơn giữ tối đa 20 thao tác trong RAM. Tìm kiếm, lọc, sắp xếp và phân trang giữ nguyên lịch sử. Chuyển trang chức năng, mở hoặc rời danh sách sinh viên của một lớp sẽ xóa lịch sử. Đăng ký và nhập điểm không có Undo.
+
 ## ⚡ Bắt đầu nhanh trên Windows
 
 ### 1. Chuẩn bị môi trường
@@ -134,7 +140,7 @@ Các trường cách nhau bằng `|`. Khối lớp và lớp tín chỉ kết th
 
 ## 🛠️ Kiểm thử
 
-Bản build mặc định có **8 bài kiểm thử backend** trong [tests/cpp](tests/cpp) và **1 bài kiểm thử Qt** với dữ liệu tạm trong [QtSmokeTest.cpp](frontend/qt/QtSmokeTest.cpp).
+Bản build mặc định có **9 bài kiểm thử backend** trong [tests/cpp](tests/cpp) và **1 bài kiểm thử Qt** với dữ liệu tạm trong [QtSmokeTest.cpp](frontend/qt/QtSmokeTest.cpp).
 
 Chạy từ thư mục gốc sau khi build Debug bằng MSVC để các lệnh `assert` được thực thi.
 

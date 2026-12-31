@@ -8,6 +8,21 @@
 // XỬ LÝ DÒNG DỮ LIỆU CHUNG
 // ==========================================
 
+bool MoTepGhi(ofstream& tep, const string& tenFile, string& loi) {
+    loi.clear();
+    tep.open(tenFile);
+    if (tep) return true;
+    loi = "Không thể mở tệp dữ liệu để ghi: " + tenFile;
+    return false;
+}
+
+bool DongTepGhi(ofstream& tep, const string& tenFile, string& loi) {
+    tep.close();
+    if (tep) return true;
+    loi = "Không thể ghi hết dữ liệu vào tệp: " + tenFile;
+    return false;
+}
+
 void ChuanHoaDong(string& dong, int soDong) {
     size_t doDai = dong.length();
     size_t dau = 0;
@@ -197,16 +212,11 @@ bool DocDanhSachMonHoc(
 }
 
 bool GhiDanhSachMonHoc(string tenFile, treeMH dsMonHoc, string& loi) {
-    loi.clear();
-    ofstream tep(tenFile);
-    if (!tep) {
-        loi = "Không thể mở tệp dữ liệu để ghi: " + tenFile;
-        return false;
-    }
+    ofstream tep;
+    if (!MoTepGhi(tep, tenFile, loi)) return false;
 
     GhiCayMonHoc(tep, dsMonHoc);
-    tep.close();
-    return true;
+    return DongTepGhi(tep, tenFile, loi);
 }
 
 // ==========================================
@@ -351,12 +361,8 @@ bool DocDanhSachLopSinhVien(string tenFile, DS_LOP& dsLop, string& loi) {
 }
 
 bool GhiDanhSachLopSinhVien(string tenFile, DS_LOP& dsLop, string& loi) {
-    loi.clear();
-    ofstream tep(tenFile);
-    if (!tep) {
-        loi = "Không thể mở tệp dữ liệu để ghi: " + tenFile;
-        return false;
-    }
+    ofstream tep;
+    if (!MoTepGhi(tep, tenFile, loi)) return false;
 
     for (int i = 0; i < dsLop.n; ++i) {
         Lop& lop = dsLop.nodes[i];
@@ -368,8 +374,7 @@ bool GhiDanhSachLopSinhVien(string tenFile, DS_LOP& dsLop, string& loi) {
         }
         tep << "#\n";
     }
-    tep.close();
-    return true;
+    return DongTepGhi(tep, tenFile, loi);
 }
 
 // ==========================================
@@ -668,12 +673,8 @@ bool DocDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, treeMH dsMonHoc, string
 
 bool GhiDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, string& loi,
                          Loptinchi* lopNhapDiem, const float diemMoi[]) {
-    loi.clear();
-    ofstream tep(tenFile);
-    if (!tep) {
-        loi = "Không thể mở tệp dữ liệu để ghi: " + tenFile;
-        return false;
-    }
+    ofstream tep;
+    if (!MoTepGhi(tep, tenFile, loi)) return false;
 
     tep << "MA_TIEP_THEO|" << dsLTC.maTiepTheo << '\n';
 
@@ -701,7 +702,7 @@ bool GhiDanhSachLopTinChi(string tenFile, DS_LTC& dsLTC, string& loi,
         }
         tep << "#\n";
     }
-    tep.close();
+    if (!DongTepGhi(tep, tenFile, loi)) return false;
     if (soDiemDaGhi != soLuong) {
         loi = "Không tìm thấy đủ dòng điểm cần lưu.";
         return false;

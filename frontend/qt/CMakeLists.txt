@@ -15,20 +15,30 @@ if(MSVC)
     target_compile_options(credit_qt_frontend PUBLIC /utf-8)
 endif()
 
-file(GLOB_RECURSE assets CONFIGURE_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/../resources/*")
+set(resource_dir "${CMAKE_CURRENT_SOURCE_DIR}/../resources")
+set(assets
+    styles/ptit.qss
+    icons/building.svg icons/chevron_down.svg icons/chevron_right.svg
+    icons/chevron_up.svg icons/delete.svg icons/edit.svg
+    icons/erp_book.svg icons/erp_calendar.svg icons/erp_chart.svg
+    icons/erp_chevron.svg icons/erp_graduation.svg icons/erp_pencil.svg
+    icons/erp_users.svg icons/home.svg icons/info.svg
+    icons/plus.svg icons/prohibited.svg icons/search.svg
+    icons/undo.svg icons/warning.svg
+)
+list(TRANSFORM assets PREPEND "${resource_dir}/")
+
 qt_add_executable(credit_student_management WIN32 main.cpp)
 target_link_libraries(credit_student_management PRIVATE credit_qt_frontend)
 qt_add_resources(credit_student_management ptit
-    PREFIX "/ptit" BASE "${CMAKE_CURRENT_SOURCE_DIR}/../resources"
+    PREFIX "/ptit" BASE "${resource_dir}"
     FILES ${assets})
-
 
 if(BUILD_TESTING)
     qt_add_executable(test_qt_smoke QtSmokeTest.cpp)
     target_link_libraries(test_qt_smoke PRIVATE credit_qt_frontend)
     qt_add_resources(test_qt_smoke ptit_smoke
-        PREFIX "/ptit" BASE "${CMAKE_CURRENT_SOURCE_DIR}/../resources"
+        PREFIX "/ptit" BASE "${resource_dir}"
         FILES ${assets})
     add_test(NAME test_qt_smoke COMMAND test_qt_smoke)
     set_tests_properties(test_qt_smoke PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 45)

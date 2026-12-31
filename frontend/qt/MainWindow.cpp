@@ -5,7 +5,7 @@
 MainWindow::MainWindow(DS_LOP& dsLop, DS_LTC& dsLTC, DS_MON_HOC& dsMonHoc,
     PhienBanDuLieu& phienBan,
     string& tenFileLopSinhVien, string& tenFileMonHoc, string& tenFileLopTinChi,
-    const string& error) {
+    StackUndo& undoStack, const string& error) : undoStack_(undoStack) {
     setWindowTitle("Hệ thống quản lý tín chỉ sinh viên");
     setMinimumSize(1050, 680);
     resize(1536, 900);
@@ -18,12 +18,12 @@ MainWindow::MainWindow(DS_LOP& dsLop, DS_LTC& dsLTC, DS_MON_HOC& dsMonHoc,
     };
     add("dashboard", new DashboardPage(phienBan, dsLop, dsLTC, dsMonHoc.soMonHoc));
     add("subject", new CatalogPage(phienBan, CatalogPage::Subject, dsLop, dsLTC, dsMonHoc,
-        tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi));
+        tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi, undoStack));
     creditPage_ = new CatalogPage(phienBan, CatalogPage::CreditClass, dsLop, dsLTC, dsMonHoc,
-        tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi);
+        tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi, undoStack);
     add("credit_class", creditPage_);
     studentPage_ = new CatalogPage(phienBan, CatalogPage::Student, dsLop, dsLTC, dsMonHoc,
-        tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi);
+        tenFileLopSinhVien, tenFileMonHoc, tenFileLopTinChi, undoStack);
     add("student", studentPage_);
     add("registration", new RegistrationPage(phienBan, dsLop, dsLTC, dsMonHoc.root, tenFileLopTinChi));
     scorePage_ = new ScorePage(phienBan, dsLop, dsLTC, dsMonHoc.root, tenFileLopTinChi);
@@ -35,8 +35,12 @@ MainWindow::MainWindow(DS_LOP& dsLop, DS_LTC& dsLTC, DS_MON_HOC& dsMonHoc,
 }
 
 void MainWindow::closeEvent(QCloseEvent* event) {
-    if (scorePage_->confirmLeave(true)) event->accept();
-    else event->ignore();
+    if (!scorePage_->confirmLeave(true)) {
+        event->ignore();
+        return;
+    }
+    GiaiPhongStackUndo(undoStack_);
+    event->accept();
 }
 
 void MainWindow::showPage(const QString& id) {
@@ -55,6 +59,7 @@ void MainWindow::showPage(const QString& id) {
     }
     Page* page = navigation_.value(key);
     if (!page) return;
+    if (pages_->currentWidget() != page) GiaiPhongStackUndo(undoStack_);
     if (pages_->currentWidget() != page || (key != "score" && key != "report")) page->refresh();
     pages_->setCurrentWidget(page);
     page->select(key);

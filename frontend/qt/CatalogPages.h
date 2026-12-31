@@ -8,30 +8,26 @@ public:
     enum Kind { Subject, CreditClass, Student };
     CatalogPage(PhienBanDuLieu& versions, Kind kind, DS_LOP& dsLop, DS_LTC& dsLTC, DS_MON_HOC& dsMonHoc,
     string& tenFileLopSinhVien, string& tenFileMonHoc,
-    string& tenFileLopTinChi);
+    string& tenFileLopTinChi, StackUndo& undoStack);
     ~CatalogPage() override;
     void refresh() override;
     void openAdd();
 private:
     enum Entity { Course, Section, Class, Person };
-    static constexpr int maxRecordColumns = 8;
-    struct Record {
-        QString id;
-        QString cells[maxRecordColumns];
-        int columnCount;
-        bool cancelled = false;
-    };
     void buildList(QWidget* view);
     void buildDetail(QWidget* view);
     void rebuild(bool detail, bool resetPage);
     void render(bool detail);
     int resultCount(Entity entity) const;
-    Record formatRecord(Entity entity, int index) const;
+    QString entityName(Entity entity) const;
+    int appendRecord(Table& table, Entity entity, int index) const;
     bool renderRegistrations();
     void openDetail(const QString& code);
     void openForm(Entity entity, const QString& code = {});
     void deleteRecord(Entity entity, const QString& code);
     void cancelUnderfilled();
+    void undo();
+    void keyPressEvent(QKeyEvent* event) override;
 
     Kind kind_;
     DS_LOP& dsLop_;
@@ -41,6 +37,8 @@ private:
     string& tenFileMonHoc_;
     string& tenFileLopTinChi_;
     PhienBanDuLieu& phienBan_;
+    StackUndo& undoStack_;
+    QPushButton* undoButton_;
     QStackedWidget* stack_ = nullptr;
     QLineEdit *search_, *detailSearch_ = nullptr;
     QComboBox *sort_ = nullptr, *detailSort_ = nullptr;

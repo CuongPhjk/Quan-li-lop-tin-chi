@@ -101,7 +101,6 @@ private:
     Table *available_, *registered_;
     QButtonGroup* selections_;
     QString student_;
-    int selectedClass_ = 0;
     bool termLoaded_ = false;
 };
 

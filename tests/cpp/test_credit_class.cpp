@@ -4,8 +4,6 @@
 #include <fstream>
 #include <string>
 
-#include "../../backend/src/KhaiBao.h"
-
 namespace {
 
 std::string NienKhoaTheoDoLech(int doLech) {
@@ -16,6 +14,7 @@ std::string NienKhoaTheoDoLech(int doLech) {
 }  // namespace
 
 int main() {
+    StackUndo undoStack;
     DuLieuKiemThu duLieu;
     std::string loi;
     bool daThayDoi;
@@ -129,33 +128,31 @@ int main() {
         fileLopTinChi.string(), duLieu.dsLopTinChi, loi
     ));
 
-    // Không ghi khi dữ liệu giữ nguyên. Khi ghi thất bại, các mảng tra cứu vẫn
-    // phải phản ánh dữ liệu trên RAM đã cập nhật.
+    // Không ghi khi dữ liệu giữ nguyên. Khi ghi thất bại, khôi phục cả dữ liệu và chỉ số tra cứu.
     duLieu.tenFileLopTinChi = (fileLopTinChi / "khongtheghi.txt").string();
-    assert(CapNhatVaLuuLopTinChi(duLieu.dsLopTinChi, duLieu.dsMonHoc.root, duLieu.tenFileLopTinChi, duLieu.phienBanDuLieu, 3, lopSauKhiXoa, daThayDoi, loi));
+    assert(CapNhatVaLuuLopTinChi(duLieu.dsLopTinChi, duLieu.dsMonHoc.root, duLieu.tenFileLopTinChi, duLieu.phienBanDuLieu, 3, lopSauKhiXoa, daThayDoi, undoStack, loi));
     assert(!daThayDoi);
     Loptinchi thayDoi = lopSauKhiXoa;
     thayDoi.HOCKY = 3;
-    assert(!CapNhatVaLuuLopTinChi(duLieu.dsLopTinChi, duLieu.dsMonHoc.root, duLieu.tenFileLopTinChi, duLieu.phienBanDuLieu, 3, thayDoi, daThayDoi, loi));
-    assert(daThayDoi);
-    assert(TimLopTinChi(duLieu.dsLopTinChi, nienKhoaTuongLai, 3, "INT100", 1)
+    assert(!CapNhatVaLuuLopTinChi(duLieu.dsLopTinChi, duLieu.dsMonHoc.root, duLieu.tenFileLopTinChi, duLieu.phienBanDuLieu, 3, thayDoi, daThayDoi, undoStack, loi));
+    assert(!daThayDoi);
+    assert(TimLopTinChi(duLieu.dsLopTinChi, nienKhoaTuongLai, 3, "INT100", 1) == nullptr);
+    assert(TimLopTinChi(duLieu.dsLopTinChi, nienKhoaTuongLai, 1, "INT100", 1)
            == TimLopTinChiTheoMa(duLieu.dsLopTinChi, 3));
-    assert(TimLopTinChi(duLieu.dsLopTinChi, nienKhoaTuongLai, 1, "INT100", 1) == nullptr);
-    assert(!XoaVaLuuLopTinChi(duLieu.dsLopTinChi, duLieu.dsMonHoc.root, duLieu.tenFileLopTinChi, duLieu.phienBanDuLieu, 3, loi));
-    assert(TimLopTinChiTheoMa(duLieu.dsLopTinChi, 3) == nullptr);
-    assert(!ThemVaLuuLopTinChi(duLieu.dsLopTinChi, duLieu.dsMonHoc.root, duLieu.tenFileLopTinChi, duLieu.phienBanDuLieu, thayDoi, loi));
-    assert(duLieu.dsLopTinChi.n == 2 && duLieu.dsLopTinChi.maTiepTheo == 5);
-    assert(TimLopTinChi(duLieu.dsLopTinChi, nienKhoaTuongLai, 3, "INT100", 1)
-           == TimLopTinChiTheoMa(duLieu.dsLopTinChi, 4));
+    assert(!XoaVaLuuLopTinChi(duLieu.dsLopTinChi, duLieu.dsMonHoc.root, duLieu.tenFileLopTinChi, duLieu.phienBanDuLieu, 3, undoStack, loi));
+    assert(TimLopTinChiTheoMa(duLieu.dsLopTinChi, 3) != nullptr);
+    assert(!ThemVaLuuLopTinChi(duLieu.dsLopTinChi, duLieu.dsMonHoc.root, duLieu.tenFileLopTinChi, duLieu.phienBanDuLieu, thayDoi, undoStack, loi));
+    assert(duLieu.dsLopTinChi.n == 2 && duLieu.dsLopTinChi.maTiepTheo == 4);
+    assert(TimLopTinChi(duLieu.dsLopTinChi, nienKhoaTuongLai, 3, "INT100", 1) == nullptr);
     duLieu.tenFileLopTinChi.clear();
-    Loptinchi* lopCanLuu = TimLopTinChiTheoMa(duLieu.dsLopTinChi, 4);
+    Loptinchi* lopCanLuu = TimLopTinChiTheoMa(duLieu.dsLopTinChi, 3);
     assert(lopCanLuu != nullptr);
     Loptinchi thayDoiSiSo = *lopCanLuu;
     ++thayDoiSiSo.SOSVMAX;
     assert(!CapNhatVaLuuLopTinChi(duLieu.dsLopTinChi, duLieu.dsMonHoc.root,
-        duLieu.tenFileLopTinChi, duLieu.phienBanDuLieu, 4, thayDoiSiSo, daThayDoi, loi));
-    assert(daThayDoi && loi == u8"Không thể mở tệp dữ liệu để ghi: ");
-    assert(lopCanLuu->SOSVMAX == thayDoiSiSo.SOSVMAX);
+        duLieu.tenFileLopTinChi, duLieu.phienBanDuLieu, 3, thayDoiSiSo, daThayDoi, undoStack, loi));
+    assert(!daThayDoi && loi == u8"Không thể mở tệp dữ liệu để ghi: ");
+    assert(lopCanLuu->SOSVMAX == lopSauKhiXoa.SOSVMAX);
 
     DuLieuKiemThu duLieuDocLai;
     assert(ThemMonHoc(duLieuDocLai.dsMonHoc.root, duLieuDocLai.dsMonHoc.soMonHoc, duLieuDocLai.dsLopTinChi,
@@ -182,7 +179,7 @@ int main() {
 
     // Xóa lớp mang mã lớn nhất, lưu và nạp lại vẫn phải cấp mã chưa từng sử dụng.
     assert(XoaVaLuuLopTinChi(duLieuDocLai.dsLopTinChi, duLieuDocLai.dsMonHoc.root,
-        fileLopTinChi.string(), duLieuDocLai.phienBanDuLieu, 3, loi));
+        fileLopTinChi.string(), duLieuDocLai.phienBanDuLieu, 3, undoStack, loi));
     {
         std::ifstream tep(fileLopTinChi);
         string dongDau;
@@ -192,7 +189,7 @@ int main() {
         duLieuDocLai.dsMonHoc.root, loi));
     assert(duLieuDocLai.dsLopTinChi.n == 1 && duLieuDocLai.dsLopTinChi.maTiepTheo == 4);
     assert(ThemVaLuuLopTinChi(duLieuDocLai.dsLopTinChi, duLieuDocLai.dsMonHoc.root,
-        fileLopTinChi.string(), duLieuDocLai.phienBanDuLieu, lopSauKhiXoa, loi));
+        fileLopTinChi.string(), duLieuDocLai.phienBanDuLieu, lopSauKhiXoa, undoStack, loi));
     assert(duLieuDocLai.dsLopTinChi.nodes[1]->MALOPTC == 4);
     assert(duLieuDocLai.dsLopTinChi.maTiepTheo == 5);
 
@@ -305,10 +302,10 @@ int main() {
     assert(dsDocLai.n == 0 && dsDocLai.maTiepTheo == 12);
     assert(dsDocLai.daTaoTraCuu && dsDocLai.dsTraCuu == nullptr && dsDocLai.soLuongTraCuu == 0);
     assert(ThemVaLuuLopTinChi(dsDocLai, duLieuDocLai.dsMonHoc.root, fileLopTinChi.string(),
-        duLieuDocLai.phienBanDuLieu, lopSauKhiXoa, loi));
+        duLieuDocLai.phienBanDuLieu, lopSauKhiXoa, undoStack, loi));
     assert(dsDocLai.nodes[0]->MALOPTC == 12);
     assert(XoaVaLuuLopTinChi(dsDocLai, duLieuDocLai.dsMonHoc.root, fileLopTinChi.string(),
-        duLieuDocLai.phienBanDuLieu, 12, loi));
+        duLieuDocLai.phienBanDuLieu, 12, undoStack, loi));
     assert(DocDanhSachLopTinChi(fileLopTinChi.string(), dsDocLai, duLieuDocLai.dsMonHoc.root, loi));
     assert(dsDocLai.n == 0 && dsDocLai.maTiepTheo == 13);
 
@@ -336,5 +333,6 @@ int main() {
     assert(!std::filesystem::exists("loptinchi_test_temp.txt"));
     assert(!std::filesystem::exists("loptinchi_test_backup.txt"));
     std::filesystem::remove(fileLopTinChi);
+    GiaiPhongStackUndo(undoStack);
     return 0;
 }

@@ -3,7 +3,6 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
-#include "../../backend/src/KhaiBao.h"
 
 const PTRDK* NapBangDiemKiemThu(DuLieuKiemThu& data, string nienKhoa, int hocKy,
     string maMH, int nhom, int& count, string& error) {
@@ -25,6 +24,7 @@ const PTRDK* NapBangDiemKiemThu(DuLieuKiemThu& data, string nienKhoa, int hocKy,
 }
 
 int main() {
+    StackUndo undoStack;
     auto data = std::make_unique<DuLieuKiemThu>();
     const auto fileLopSinhVien = std::filesystem::current_path() / "test_score_students.txt";
     data->tenFileLopSinhVien = fileLopSinhVien.string();
@@ -34,20 +34,19 @@ int main() {
     data->tenFileLopTinChi = fileLopTinChiBanDau.string();
     string error;
     bool daThayDoi;
-    int viTriDangKy;
-    assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, Lop{"L1", "Lop mot"}, error));
-    assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, Lop{"L2", "Lop hai"}, error));
-    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", {"SV3", "Le", "An", "Nam", "0901234567"}, error));
-    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", {"SV1", "Le", "Cuong", "Nam", "0901234567"}, error));
-    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L2", {"SV2", "Le", "Binh", "Nam", "0901234567"}, error));
-    assert(ThemVaLuuMonHoc(data->dsMonHoc, data->dsLopTinChi, data->tenFileMonHoc, data->phienBanDuLieu, {"MH1", "Java", 3, 0}, error));
-    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, {0, "MH1", "2026-2027", 1, 1, 1, 50}, error));
-    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, {0, "MH1", "2026-2027", 2, 1, 1, 50}, error));
+    assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, Lop{"L1", "Lop mot"}, undoStack, error));
+    assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, Lop{"L2", "Lop hai"}, undoStack, error));
+    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", {"SV3", "Le", "An", "Nam", "0901234567"}, undoStack, error));
+    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L1", {"SV1", "Le", "Cuong", "Nam", "0901234567"}, undoStack, error));
+    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L2", {"SV2", "Le", "Binh", "Nam", "0901234567"}, undoStack, error));
+    assert(ThemVaLuuMonHoc(data->dsMonHoc, data->dsLopTinChi, data->tenFileMonHoc, data->phienBanDuLieu, {"MH1", "Java", 3, 0}, undoStack, error));
+    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, {0, "MH1", "2026-2027", 1, 1, 1, 50}, undoStack, error));
+    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, {0, "MH1", "2026-2027", 2, 1, 1, 50}, undoStack, error));
     assert(DangKyVaLuu(data->dsLopTinChi, data->dsLop, data->tenFileLopTinChi, data->phienBanDuLieu, 1, "SV2", error));
     assert(DangKyVaLuu(data->dsLopTinChi, data->dsLop, data->tenFileLopTinChi, data->phienBanDuLieu, 1, "SV3", error));
     assert(DangKyVaLuu(data->dsLopTinChi, data->dsLop, data->tenFileLopTinChi, data->phienBanDuLieu, 1, "SV1", error));
     // Tạo dữ liệu đã hủy để kiểm tra việc loại khỏi bảng điểm.
-    TimDangKy(data->dsLopTinChi, 1, "SV3", viTriDangKy)->dk.HUYDK = true;
+    TimDangKy(data->dsLopTinChi, 1, "SV3")->dk.HUYDK = true;
     --TimLopTinChiTheoMa(data->dsLopTinChi, 1)->soDangKyHieuLuc;
     assert(GhiDanhSachLopTinChi(data->tenFileLopTinChi, data->dsLopTinChi, error));
     assert(DangKyVaLuu(data->dsLopTinChi, data->dsLop, data->tenFileLopTinChi, data->phienBanDuLieu, 2, "SV1", error));
@@ -82,12 +81,12 @@ int main() {
     PTRSV student = TimSinhVienTheoMa(data->dsLop, " sv1 ");
     assert(student != nullptr && student->sv.TEN == "Cuong");
     assert(TimSinhVienTheoMa(data->dsLop, "missing") == nullptr);
-    assert(CapNhatVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV1", {"SV1", "Le", "An", "Nam", "0901234567"}, daThayDoi, error));
+    assert(CapNhatVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV1", {"SV1", "Le", "An", "Nam", "0901234567"}, daThayDoi, undoStack, error));
     assert(TimSinhVienTheoMa(data->dsLop, "SV1") == student);
     assert(TimSinhVienTheoMa(data->dsLop, "SV1")->sv.TEN == "An");
-    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L2", {"SV4", "Le", "Dung", "Nam", "0901234567"}, error));
+    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L2", {"SV4", "Le", "Dung", "Nam", "0901234567"}, undoStack, error));
     assert(TimSinhVienTheoMa(data->dsLop, "SV4") != nullptr);
-    assert(XoaVaLuuSinhVien(data->dsLop, data->dsLopTinChi, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV4", error));
+    assert(XoaVaLuuSinhVien(data->dsLop, data->dsLopTinChi, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV4", undoStack, error));
     assert(TimSinhVienTheoMa(data->dsLop, "SV4") == nullptr);
 
     assert(!SuaBanNhapDiem(data->dsLopTinChi.banNhap, -1, "8", error));
@@ -120,16 +119,16 @@ int main() {
     assert(printed == nullptr && error.empty() && CoDiemChuaLuu(data->dsLopTinChi.banNhap));
     assert(data->dsLopTinChi.banNhap.soDongDaSua == 2 && data->dsLopTinChi.banNhap.dsDongDaSua[0] == 0
            && data->dsLopTinChi.banNhap.dsDongDaSua[1] == 1);
-    assert(TimDangKy(data->dsLopTinChi, 1, "SV1", viTriDangKy)->dk.DIEM == -1);
+    assert(TimDangKy(data->dsLopTinChi, 1, "SV1")->dk.DIEM == -1);
     assert(!LuuDiem(data->dsLopTinChi, "", data->phienBanDuLieu, error) && !error.empty());
     assert(CoDiemChuaLuu(data->dsLopTinChi.banNhap));
-    assert(TimDangKy(data->dsLopTinChi, 1, "SV1", viTriDangKy)->dk.DIEM == -1);
+    assert(TimDangKy(data->dsLopTinChi, 1, "SV1")->dk.DIEM == -1);
     assert(SuaBanNhapDiem(data->dsLopTinChi.banNhap, 0, "0", error));
     assert(LuuDiem(data->dsLopTinChi, data->tenFileLopTinChi, data->phienBanDuLieu, error));
     assert(!CoDiemChuaLuu(data->dsLopTinChi.banNhap));
-    assert(TimDangKy(data->dsLopTinChi, 1, "SV1", viTriDangKy)->dk.DIEM == 8.5F);
-    assert(TimDangKy(data->dsLopTinChi, 1, "SV2", viTriDangKy)->dk.DIEM == 0);
-    assert(TimDangKy(data->dsLopTinChi, 2, "SV1", viTriDangKy)->dk.DIEM == -1);
+    assert(TimDangKy(data->dsLopTinChi, 1, "SV1")->dk.DIEM == 8.5F);
+    assert(TimDangKy(data->dsLopTinChi, 1, "SV2")->dk.DIEM == 0);
+    assert(TimDangKy(data->dsLopTinChi, 2, "SV1")->dk.DIEM == -1);
 
     printed = BatDauBangDiemIn(data->dsLopTinChi, "2026-2027", 1, "MH1", 1, error);
     assert(error.empty() && printed == rows[0]);
@@ -147,20 +146,20 @@ int main() {
     assert(BatDauBangDiemIn(data->dsLopTinChi, "2026-2027", 1, "MH1", 99, error) == nullptr);
     assert(!error.empty());
 
-    TimDangKy(data->dsLopTinChi, 2, "SV1", viTriDangKy)->dk.DIEM = 9.5F;
-    TimDangKy(data->dsLopTinChi, 1, "SV3", viTriDangKy)->dk.DIEM = 10.0F; // Cancelled registration is excluded.
+    TimDangKy(data->dsLopTinChi, 2, "SV1")->dk.DIEM = 9.5F;
+    TimDangKy(data->dsLopTinChi, 1, "SV3")->dk.DIEM = 10.0F; // Cancelled registration is excluded.
     printed = BatDauBangDiemIn(data->dsLopTinChi, "2026-2027", 1, "MH1", 1, error);
     assert(error.empty());
     assert(LayDongDiemInTiepTheo(data->dsLop, printed, maSVIn, ho, ten, diemIn) && maSVIn == "SV2");
     assert(LayDongDiemInTiepTheo(data->dsLop, printed, maSVIn, ho, ten, diemIn) && maSVIn == "SV1");
     assert(!LayDongDiemInTiepTheo(data->dsLop, printed, maSVIn, ho, ten, diemIn));
-    assert(ThemVaLuuMonHoc(data->dsMonHoc, data->dsLopTinChi, data->tenFileMonHoc, data->phienBanDuLieu, {"MH2", "SQL", 1, 0}, error));
-    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, {0, "MH2", "2026-2027", 1, 1, 1, 50}, error));
+    assert(ThemVaLuuMonHoc(data->dsMonHoc, data->dsLopTinChi, data->tenFileMonHoc, data->phienBanDuLieu, {"MH2", "SQL", 1, 0}, undoStack, error));
+    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, {0, "MH2", "2026-2027", 1, 1, 1, 50}, undoStack, error));
     assert(DangKyVaLuu(data->dsLopTinChi, data->dsLop, data->tenFileLopTinChi, data->phienBanDuLieu, 3, "SV1", error));
     assert(DangKyVaLuu(data->dsLopTinChi, data->dsLop, data->tenFileLopTinChi, data->phienBanDuLieu, 3, "SV3", error));
     auto* third = TimLopTinChiTheoMa(data->dsLopTinChi, 3);
-    TimDangKy(data->dsLopTinChi, 3, "SV1", viTriDangKy)->dk.DIEM = 7.0F;
-    TimDangKy(data->dsLopTinChi, 3, "SV3", viTriDangKy)->dk.DIEM = 6.5F;
+    TimDangKy(data->dsLopTinChi, 3, "SV1")->dk.DIEM = 7.0F;
+    TimDangKy(data->dsLopTinChi, 3, "SV3")->dk.DIEM = 6.5F;
     BaoCaoDiemLop report;
     LapBaoCaoDiem(data->dsLop, data->dsLopTinChi, data->dsMonHoc.root, data->dsMonHoc.soMonHoc, "L1", error, report);
     assert(error.empty() && report.soSinhVien == 2 && report.soCot == 2);
@@ -181,16 +180,16 @@ int main() {
         assert(reportThieuSucChua.soSinhVien == 0 && reportThieuSucChua.sinhVien == nullptr);
     }
     // A lower or equal result for a repeated subject must not add credits again.
-    TimDangKy(data->dsLopTinChi, 2, "SV1", viTriDangKy)->dk.DIEM = 7.5F;
+    TimDangKy(data->dsLopTinChi, 2, "SV1")->dk.DIEM = 7.5F;
     BaoCaoDiemLop reportDiemThap;
     LapBaoCaoDiem(data->dsLop, data->dsLopTinChi, data->dsMonHoc.root, data->dsMonHoc.soMonHoc, "L1", error, reportDiemThap);
     assert(error.empty() && reportDiemThap.cotDiem[0].diem[0] == 8.5F);
     assert(reportDiemThap.sinhVien[0].diemTrungBinh == 8.125);
-    TimDangKy(data->dsLopTinChi, 2, "SV1", viTriDangKy)->dk.DIEM = 8.5F;
+    TimDangKy(data->dsLopTinChi, 2, "SV1")->dk.DIEM = 8.5F;
     BaoCaoDiemLop reportDiemBang;
     LapBaoCaoDiem(data->dsLop, data->dsLopTinChi, data->dsMonHoc.root, data->dsMonHoc.soMonHoc, "L1", error, reportDiemBang);
     assert(error.empty() && reportDiemBang.sinhVien[0].diemTrungBinh == 8.125);
-    TimDangKy(data->dsLopTinChi, 2, "SV1", viTriDangKy)->dk.DIEM = 9.5F;
+    TimDangKy(data->dsLopTinChi, 2, "SV1")->dk.DIEM = 9.5F;
     TraCuuDangKy* mangTraCuu = data->dsLopTinChi.dsTraCuu;
     assert(mangTraCuu != nullptr && data->dsLopTinChi.soLuongTraCuu == 6);
     int viTriSV1 = TimViTriDangKyDauTien(data->dsLopTinChi, "SV1");
@@ -210,19 +209,19 @@ int main() {
     assert(SuaBanNhapDiem(data->dsLopTinChi.banNhap, 1, "", error));
     assert(CoDiemChuaLuu(data->dsLopTinChi.banNhap));
     assert(LuuDiem(data->dsLopTinChi, data->tenFileLopTinChi, data->phienBanDuLieu, error));
-    assert(TimDangKy(data->dsLopTinChi, 1, "SV1", viTriDangKy)->dk.DIEM == -1);
+    assert(TimDangKy(data->dsLopTinChi, 1, "SV1")->dk.DIEM == -1);
 
     assert(SuaBanNhapDiem(data->dsLopTinChi.banNhap, 1, "9", error));
     assert(SuaBanNhapDiem(data->dsLopTinChi.banNhap, 0, "9", error));
     BoBanNhapDiem(data->dsLopTinChi.banNhap);
     // Nạp dữ liệu đăng ký đã hủy sau khi đóng bản nháp.
-    TimDangKy(data->dsLopTinChi, 1, "SV1", viTriDangKy)->dk.HUYDK = true;
+    TimDangKy(data->dsLopTinChi, 1, "SV1")->dk.HUYDK = true;
     --TimLopTinChiTheoMa(data->dsLopTinChi, 1)->soDangKyHieuLuc;
     assert(GhiDanhSachLopTinChi(data->tenFileLopTinChi, data->dsLopTinChi, error));
     rows = NapBangDiemKiemThu(*data, "2026-2027", 1, "MH1", 1, count, error);
     assert(error.empty() && count == 1 && rows[0]->dk.MASV == "SV2");
-    assert(TimDangKy(data->dsLopTinChi, 1, "SV1", viTriDangKy)->dk.DIEM == -1);
-    assert(TimDangKy(data->dsLopTinChi, 1, "SV2", viTriDangKy)->dk.DIEM == 0.0F);
+    assert(TimDangKy(data->dsLopTinChi, 1, "SV1")->dk.DIEM == -1);
+    assert(TimDangKy(data->dsLopTinChi, 1, "SV2")->dk.DIEM == 0.0F);
     BoBanNhapDiem(data->dsLopTinChi.banNhap);
 
     rows = NapBangDiemKiemThu(*data, "2026-2027", 1, "MH2", 1, count, error);
@@ -231,42 +230,42 @@ int main() {
     assert(SuaBanNhapDiem(data->dsLopTinChi.banNhap, 0, "9", error));
     assert(SuaBanNhapDiem(data->dsLopTinChi.banNhap, 1, "10", error));
     assert(CoDiemChuaLuu(data->dsLopTinChi.banNhap));
-    assert(TimDangKy(data->dsLopTinChi, 3, "SV1", viTriDangKy)->dk.DIEM == 7.0F);
-    assert(TimDangKy(data->dsLopTinChi, 3, "SV3", viTriDangKy)->dk.DIEM == 6.5F);
+    assert(TimDangKy(data->dsLopTinChi, 3, "SV1")->dk.DIEM == 7.0F);
+    assert(TimDangKy(data->dsLopTinChi, 3, "SV3")->dk.DIEM == 6.5F);
 
     assert(SuaBanNhapDiem(data->dsLopTinChi.banNhap, 0, "0", error));
     assert(SuaBanNhapDiem(data->dsLopTinChi.banNhap, 1, "", error));
     assert(LuuDiem(data->dsLopTinChi, data->tenFileLopTinChi, data->phienBanDuLieu, error));
-    assert(TimDangKy(data->dsLopTinChi, 3, "SV3", viTriDangKy)->dk.DIEM == -1.0F);
-    assert(TimDangKy(data->dsLopTinChi, 3, "SV1", viTriDangKy)->dk.DIEM == 0.0F);
+    assert(TimDangKy(data->dsLopTinChi, 3, "SV3")->dk.DIEM == -1.0F);
+    assert(TimDangKy(data->dsLopTinChi, 3, "SV1")->dk.DIEM == 0.0F);
     assert(SuaBanNhapDiem(data->dsLopTinChi.banNhap, 0, "9", error));
     third->HUYLOP = true;
     assert(BatDauBangDiemIn(data->dsLopTinChi, "2026-2027", 1, "MH2", 1, error) == nullptr);
     assert(!error.empty());
     assert(!LuuDiem(data->dsLopTinChi, data->tenFileLopTinChi, data->phienBanDuLieu, error));
-    assert(TimDangKy(data->dsLopTinChi, 3, "SV1", viTriDangKy)->dk.DIEM == 0.0F);
+    assert(TimDangKy(data->dsLopTinChi, 3, "SV1")->dk.DIEM == 0.0F);
     BoBanNhapDiem(data->dsLopTinChi.banNhap);
 
     // Cột môn được thêm theo thứ tự gặp điểm hợp lệ khi duyệt sinh viên.
-    assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, {"L3", "Lop ba"}, error));
-    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L3", {"SV5", "Le", "An", "Nam", "0901234567"}, error));
-    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L3", {"SV6", "Le", "Binh", "Nam", "0901234567"}, error));
-    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, {0, "MH2", "2026-2027", 2, 1, 1, 50}, error));
+    assert(ThemVaLuuLop(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, {"L3", "Lop ba"}, undoStack, error));
+    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L3", {"SV5", "Le", "An", "Nam", "0901234567"}, undoStack, error));
+    assert(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "L3", {"SV6", "Le", "Binh", "Nam", "0901234567"}, undoStack, error));
+    assert(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root, data->tenFileLopTinChi, data->phienBanDuLieu, {0, "MH2", "2026-2027", 2, 1, 1, 50}, undoStack, error));
     assert(DangKyVaLuu(data->dsLopTinChi, data->dsLop, data->tenFileLopTinChi, data->phienBanDuLieu, 4, "SV5", error));
     assert(DangKyVaLuu(data->dsLopTinChi, data->dsLop, data->tenFileLopTinChi, data->phienBanDuLieu, 2, "SV6", error));
-    TimDangKy(data->dsLopTinChi, 4, "SV5", viTriDangKy)->dk.DIEM = 6.0F;
-    TimDangKy(data->dsLopTinChi, 2, "SV6", viTriDangKy)->dk.DIEM = 8.0F;
+    TimDangKy(data->dsLopTinChi, 4, "SV5")->dk.DIEM = 6.0F;
+    TimDangKy(data->dsLopTinChi, 2, "SV6")->dk.DIEM = 8.0F;
     BaoCaoDiemLop reportL3;
     LapBaoCaoDiem(data->dsLop, data->dsLopTinChi, data->dsMonHoc.root, data->dsMonHoc.soMonHoc, "L3", error, reportL3);
     assert(error.empty() && reportL3.soCot == 2);
     assert(reportL3.cotDiem[0].maMon == "MH2" && reportL3.cotDiem[0].diem[0] == 6.0F);
     assert(reportL3.cotDiem[1].maMon == "MH1" && reportL3.cotDiem[1].diem[1] == 8.0F);
     auto* mangL3 = data->dsLopTinChi.dsTraCuu;
-    TimDangKy(data->dsLopTinChi, 2, "SV6", viTriDangKy)->dk.DIEM = 9.0F;
+    TimDangKy(data->dsLopTinChi, 2, "SV6")->dk.DIEM = 9.0F;
     BaoCaoDiemLop reportMoi;
     LapBaoCaoDiem(data->dsLop, data->dsLopTinChi, data->dsMonHoc.root, data->dsMonHoc.soMonHoc, "L3", error, reportMoi);
     assert(reportMoi.cotDiem[1].diem[1] == 9.0F && data->dsLopTinChi.dsTraCuu == mangL3);
-    TimDangKy(data->dsLopTinChi, 2, "SV6", viTriDangKy)->dk.HUYDK = true;
+    TimDangKy(data->dsLopTinChi, 2, "SV6")->dk.HUYDK = true;
     --TimLopTinChiTheoMa(data->dsLopTinChi, 2)->soDangKyHieuLuc;
     assert(GhiDanhSachLopTinChi(data->tenFileLopTinChi, data->dsLopTinChi, error));
     BaoCaoDiemLop reportHuy;
@@ -275,7 +274,7 @@ int main() {
     assert(reportHuy.sinhVien[0].diemTrungBinh == 6.0);
     assert(reportHuy.sinhVien[1].diemTrungBinh == -1.0);
     assert(data->dsLopTinChi.dsTraCuu == mangL3);
-    assert(!XoaVaLuuSinhVien(data->dsLop, data->dsLopTinChi, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV6", error));
+    assert(!XoaVaLuuSinhVien(data->dsLop, data->dsLopTinChi, data->tenFileLopSinhVien, data->phienBanDuLieu, "SV6", undoStack, error));
 
     // A failed open must preserve saved grades and keep the draft available for retry.
     namespace fs = std::filesystem;
@@ -301,8 +300,8 @@ int main() {
     data->tenFileLopTinChi = (file / "khongtheghi.txt").u8string();
     assert(!LuuDiem(data->dsLopTinChi, data->tenFileLopTinChi, data->phienBanDuLieu, error) && !error.empty());
     assert(CoDiemChuaLuu(data->dsLopTinChi.banNhap));
-    assert(TimDangKy(data->dsLopTinChi, 2, "SV1", viTriDangKy)->dk.DIEM == 9.5F);
-    assert(TimDangKy(data->dsLopTinChi, 2, "SV6", viTriDangKy)->dk.DIEM == -1.0F);
+    assert(TimDangKy(data->dsLopTinChi, 2, "SV1")->dk.DIEM == 9.5F);
+    assert(TimDangKy(data->dsLopTinChi, 2, "SV6")->dk.DIEM == -1.0F);
     printed = BatDauBangDiemIn(data->dsLopTinChi, "2026-2027", 2, "MH1", 1, error);
     assert(error.empty());
     assert(LayDongDiemInTiepTheo(data->dsLop, printed, maSVIn, ho, ten, diemIn));
@@ -316,7 +315,7 @@ int main() {
     assert(reportAfterFailure.sinhVien[1].diemTrungBinh == -1.0);
     DS_LTC saved{};
     assert(DocDanhSachLopTinChi(file.u8string(), saved, nullptr, error));
-    assert(TimDangKy(saved, 2, "SV1", viTriDangKy)->dk.DIEM == 9.5F);
+    assert(TimDangKy(saved, 2, "SV1")->dk.DIEM == 9.5F);
     GiaiPhongDanhSachLopTinChi(saved, nullptr);
 
     // Direct writes succeed even when the former temporary path is blocked.
@@ -325,13 +324,13 @@ int main() {
     assert(LuuDiem(data->dsLopTinChi, data->tenFileLopTinChi, data->phienBanDuLieu, error));
     assert(fs::remove(temp));
     assert(!CoDiemChuaLuu(data->dsLopTinChi.banNhap));
-    assert(TimDangKy(data->dsLopTinChi, 2, "SV1", viTriDangKy)->dk.DIEM == 8.0F);
-    assert(TimDangKy(data->dsLopTinChi, 2, "SV6", viTriDangKy)->dk.DIEM == 7.0F);
+    assert(TimDangKy(data->dsLopTinChi, 2, "SV1")->dk.DIEM == 8.0F);
+    assert(TimDangKy(data->dsLopTinChi, 2, "SV6")->dk.DIEM == 7.0F);
     assert(DocDanhSachLopTinChi(file.u8string(), saved, nullptr, error));
-    assert(TimDangKy(saved, 2, "SV1", viTriDangKy)->dk.DIEM == 8.0F);
-    assert(TimDangKy(saved, 2, "SV6", viTriDangKy)->dk.DIEM == 7.0F);
+    assert(TimDangKy(saved, 2, "SV1")->dk.DIEM == 8.0F);
+    assert(TimDangKy(saved, 2, "SV6")->dk.DIEM == 7.0F);
     assert(TimLopTinChiTheoMa(saved, 2)->dssvdk->dk.MASV == "SV1");
-    assert(TimDangKy(saved, 1, "SV2", viTriDangKy)->dk.DIEM == 0.0F);
+    assert(TimDangKy(saved, 1, "SV2")->dk.DIEM == 0.0F);
     GiaiPhongDanhSachLopTinChi(saved, nullptr);
 
     // A clean draft is closed before a reload, including when the file has a different row order.
@@ -367,8 +366,8 @@ int main() {
     assert(LuuDiem(data->dsLopTinChi, file.string(), data->phienBanDuLieu, error));
     assert(rows[0]->dk.DIEM == 9.0F && !CoDiemChuaLuu(banNhap));
     assert(DocDanhSachLopTinChi(file.string(), saved, nullptr, error));
-    assert(TimDangKy(saved, 1, "SV1", viTriDangKy)->dk.DIEM == 9.0F);
-    assert(TimDangKy(saved, 1, "SV2", viTriDangKy)->dk.DIEM == 6.543219F);
+    assert(TimDangKy(saved, 1, "SV1")->dk.DIEM == 9.0F);
+    assert(TimDangKy(saved, 1, "SV2")->dk.DIEM == 6.543219F);
     GiaiPhongDanhSachLopTinChi(saved, nullptr);
     assert(fs::remove(file));
 
@@ -394,5 +393,6 @@ int main() {
     assert(std::filesystem::remove(fileLopSinhVien));
     assert(std::filesystem::remove(fileMonHoc));
     assert(std::filesystem::remove(fileLopTinChiBanDau));
+    GiaiPhongStackUndo(undoStack);
     return 0;
 }

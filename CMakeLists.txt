@@ -9,6 +9,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 option(BUILD_QT_APP "Build the native Qt Widgets desktop application" ON)
 
 add_library(credit_backend_core STATIC
+    backend/src/functions/HamUndo.cpp
     backend/src/functions/HamMonHoc.cpp
     backend/src/functions/HamLopTinChi.cpp
     backend/src/functions/HamLop.cpp
@@ -38,6 +39,10 @@ if(BUILD_QT_APP)
 endif()
 
 if(BUILD_TESTING)
+    add_executable(test_undo tests/cpp/test_undo.cpp)
+    target_link_libraries(test_undo PRIVATE credit_backend_core)
+    add_test(NAME test_undo COMMAND test_undo)
+
     add_executable(test_score tests/cpp/test_score.cpp)
     target_link_libraries(test_score PRIVATE credit_backend_core)
     add_test(NAME test_score COMMAND test_score)

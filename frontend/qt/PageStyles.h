@@ -21,7 +21,15 @@ inline constexpr const char* erp = R"qss(
     QDialog#erpDialog QLabel#dialogMessage { color: #25384f; font-size: 15px; }
     QLabel#filterLabel { color: #25384f; font-size: 13px; font-weight: 600; }
     QLabel#rangeLabel, QLabel#dashboardTerm { color: #17283f; font-size: 14px; }
-    QLabel#subjectEmptyLabel, QLabel#emptyTableLabel { color: #596c84; font-size: 15px; background: white; }
+    QLabel#noticeMessage, QLabel#fieldError, QLabel#dialogStatus {
+        font-family: "Segoe UI"; font-size: 14px; font-weight: 600;
+    }
+    QPushButton#noticeClose {
+        background: transparent; border: none; border-radius: 3px; padding: 0;
+        font-family: "Segoe UI"; font-size: 18px; font-weight: 600;
+    }
+    QPushButton#noticeClose:hover { background: rgba(0,0,0,0.06); }
+    QLabel#emptyTableLabel { color: #596c84; font-size: 15px; background: white; }
     QFrame#subjectCard, QFrame#dashboardCard, QFrame#statCard {
         background: white; border: 1px solid #d7e0e9; border-radius: 4px;
     }
@@ -31,8 +39,6 @@ inline constexpr const char* erp = R"qss(
     QLabel#studentName { color: #101e36; font-size: 16px; font-weight: 700; }
     QLabel#statValue { color: #101e36; font-size: 26px; font-weight: 700; }
     QLabel#statCaption { color: #405773; font-size: 14px; font-weight: 600; }
-    QFrame#infoBanner { background: #f4f8fd; border: 1px solid #cfdbeb; border-radius: 4px; }
-    QFrame#infoBanner QLabel { color: #2c496b; font-size: 13px; }
     QLineEdit, QComboBox {
         background: white; color: #152437; border: 1px solid #bdc9d7;
         border-radius: 4px; min-height: 26px; padding: 3px 8px;
@@ -42,7 +48,7 @@ inline constexpr const char* erp = R"qss(
     QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: top right; width: 26px; border: none; }
     QComboBox::down-arrow { image: url(":/ptit/icons/erp_chevron.svg"); width: 15px; height: 15px; }
     QLineEdit:focus, QComboBox:focus { border: 1px solid #0756db; }
-    QLineEdit[invalid="true"] { border: 2px solid #ef233c; background: #fff5f5; }
+    QLineEdit[invalid="true"] { border: 1px solid #ef233c; background: #fff5f5; }
     QPushButton#primaryButton, QPushButton#successButton {
         color: white; background: #0756d8; border: 1px solid #0756d8;
         border-radius: 4px; min-height: 26px; padding: 4px 14px; font-size: 15px; font-weight: 600;
@@ -52,6 +58,13 @@ inline constexpr const char* erp = R"qss(
     QPushButton#primaryButton:disabled, QPushButton#successButton:disabled {
         background: #9badc6; border-color: #9badc6;
     }
+    QPushButton#undoButton {
+        color: #0754d4; background: white; border: 1px solid #a8c2e4;
+        border-radius: 4px; min-height: 24px; padding: 3px 12px; font-size: 15px; font-weight: 600;
+    }
+    QPushButton#undoButton:hover { background: #e5efff; }
+    QPushButton#undoButton:pressed { background: #cfe1ff; }
+    QPushButton#undoButton:disabled { color: #75869b; background: #f8fafc; border-color: #d7e0e9; }
     QPushButton#secondaryButton, QPushButton#quickActionButton {
         color: #0754d4; background: white; border: 1px solid #a8c2e4;
         border-radius: 4px; min-height: 26px; padding: 4px 14px; font-size: 15px; font-weight: 600;
@@ -135,9 +148,9 @@ inline constexpr const char* editor_form = R"qss(
     QLineEdit[invalid="true"], QComboBox[invalid="true"], QSpinBox[invalid="true"] {
         border: 1px solid #dc2626; background: #fff5f5;
     }
-    QLabel#fieldError { color: #b91c1c; font-size: 13px; }
+    QLabel#fieldError { color: #b91c1c; }
     QLabel#dialogStatus {
-        padding: 7px; border-radius: 4px; font-size: 13px; font-weight: 600;
+        padding: 7px; border-radius: 4px;
     }
     QLabel#dialogStatus[status="success"] {
         color: #166534; background: #ecfdf3; border: 1px solid #bbebcb;

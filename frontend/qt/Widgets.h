@@ -1,10 +1,16 @@
 #pragma once
 
 #include <QtWidgets>
-#include <functional>
 #include <initializer_list>
 #include "KhaiBao.h"
 
+namespace UiText {
+inline QString q(const std::string& text) { return QString::fromStdString(text); }
+inline QString n(int value) { return QString::number(value); }
+}
+
+QVBoxLayout* column(QWidget* parent, int horizontal, int vertical, int spacing);
+QHBoxLayout* toolbar(QWidget* parent, int spacing = 8);
 QPixmap iconPixmap(const QString& file, const QString& tint = "#ffffff", int size = 28);
 QLabel* iconLabel(const QString& file, const QString& tint, int size);
 QPushButton* button(const QString& text, const char* name, const QString& icon = {},
@@ -30,8 +36,7 @@ private:
 
 class Table : public QTableWidget {
 public:
-    explicit Table(std::initializer_list<QString> headers, const QString& empty = "Không có dữ liệu",
-                   const char* emptyName = "subjectEmptyLabel");
+    explicit Table(std::initializer_list<QString> headers, const QString& empty = "Không có dữ liệu");
     void clearRows();
     void setHeaders(const QString headers[], int count);
     void setHeaders(std::initializer_list<QString> headers);
@@ -51,6 +56,7 @@ class NotificationBanner : public QFrame {
     Q_OBJECT
 public:
     NotificationBanner();
+    explicit NotificationBanner(QHBoxLayout* row);
     void message(const QString& text, NoticeKind kind = NoticeKind::Error, int duration = 3000);
 private:
     QLabel* icon_;
@@ -99,6 +105,7 @@ protected:
     void markRefreshed();
     QVBoxLayout* body;
     QVBoxLayout* mainColumn;
+    QHBoxLayout* topBar;
     EditorPanel* editor = nullptr;
 private:
     const PhienBanDuLieu& versions_;

@@ -69,7 +69,7 @@ DS_LTC.nodes → Duyệt danh sách đăng ký từng lớp tín chỉ
 
 Hai mảng tra cứu lưu địa chỉ của node hoặc đối tượng gốc. Khi thêm hoặc xóa dữ liệu, backend cập nhật mảng và các biến đếm liên quan.
 
-Mã nguồn [main.cpp](frontend/qt/main.cpp#L23), [XuLyTep.cpp](backend/src/file/XuLyTep.cpp), [HamSinhVien.cpp](backend/src/functions/HamSinhVien.cpp#L79), [HamDangKy.cpp](backend/src/functions/HamDangKy.cpp#L14).
+Mã nguồn [main.cpp](frontend/qt/main.cpp#L31), [XuLyTep.cpp](backend/src/file/XuLyTep.cpp), [HamSinhVien.cpp](backend/src/functions/HamSinhVien.cpp#L79), [HamDangKy.cpp](backend/src/functions/HamDangKy.cpp#L14).
 
 ## 2. Trang chủ – Dashboard
 
@@ -100,7 +100,7 @@ Hàm trả `nullptr` khi hết lớp. Biến `viTri` được truyền bằng th
 
 Backend trả từng lớp bằng `const Loptinchi*` và không cấp phát mảng trung gian cho bảng này.
 
-Mã nguồn [HamLopTinChi.cpp](backend/src/functions/HamLopTinChi.cpp#L293), [AcademicPages.cpp](frontend/qt/AcademicPages.cpp#L133).
+Mã nguồn [HamLopTinChi.cpp](backend/src/functions/HamLopTinChi.cpp#L450), [AcademicPages.cpp](frontend/qt/AcademicPages.cpp#L122).
 
 ## 3. Trang môn học
 
@@ -125,7 +125,6 @@ Cây nhị phân tìm kiếm
 → LayDanhSachMonHoc()
 → ChepMonHocTheoMa() → Duyệt LNR
 → Mảng con trỏ treeMH*
-→ SapXepConTroMonHocTheoTen()
 → Merge Sort theo TENMH, nếu trùng tên thì so MAMH
 → Giữ mảng trong dsMonHoc.theoTen
 → LocMonHoc()
@@ -138,7 +137,7 @@ Cây nhị phân tìm kiếm
 
 Hai trường hợp tìm theo mã hoặc tên đều được thực hiện ở backend. Bộ lọc tín chỉ lý thuyết và thực hành kết hợp với từ khóa khi bấm Lọc.
 
-Mã nguồn [HamMonHoc.cpp](backend/src/functions/HamMonHoc.cpp#L250), [CatalogPages.cpp](frontend/qt/CatalogPages.cpp#L390).
+Mã nguồn [HamMonHoc.cpp](backend/src/functions/HamMonHoc.cpp#L303), [CatalogPages.cpp](frontend/qt/CatalogPages.cpp#L429).
 
 ## 4. Trang lớp hành chính và sinh viên
 
@@ -179,7 +178,6 @@ Mã lớp
 → Nếu chưa có mảng phù hợp - gọi LayDanhSachSinhVien()
 → Duyệt danh sách liên kết
 → Mảng con trỏ PTRSV*
-→ SapXepConTroSinhVienTheoMa()
 → Merge Sort theo MASV
 → Giữ mảng trong dsLop.dsTheoMa
 → LocSinhVien()
@@ -190,7 +188,7 @@ Mã lớp
 
 `dsLop.dsTheoMa` giữ thứ tự mã của một lớp đang xem. Khi đổi chiều sắp xếp, chương trình tận dụng lại mảng. Node sinh viên gốc vẫn được nối theo thứ tự tên.
 
-Mã nguồn [HamLop.cpp](backend/src/functions/HamLop.cpp#L141), [HamSinhVien.cpp](backend/src/functions/HamSinhVien.cpp#L317), [CatalogPages.cpp](frontend/qt/CatalogPages.cpp#L390).
+Mã nguồn [HamLop.cpp](backend/src/functions/HamLop.cpp#L220), [HamSinhVien.cpp](backend/src/functions/HamSinhVien.cpp#L451), [CatalogPages.cpp](frontend/qt/CatalogPages.cpp#L429).
 
 ## 5. Trang lớp tín chỉ
 
@@ -245,7 +243,7 @@ Niên khóa + học kỳ
 
 Mảng kết quả bảo toàn danh sách lớp đã được xem trước để khi người dùng xác nhận, backend thao tác đúng các lớp đó. Khi lớp bị hủy, lịch sử đăng ký trong lớp vẫn còn.
 
-Mã nguồn [HamLopTinChi.cpp](backend/src/functions/HamLopTinChi.cpp#L197), [HamDangKy.cpp](backend/src/functions/HamDangKy.cpp#L240), [CatalogPages.cpp](frontend/qt/CatalogPages.cpp#L456).
+Mã nguồn [HamLopTinChi.cpp](backend/src/functions/HamLopTinChi.cpp#L226), [HamDangKy.cpp](backend/src/functions/HamDangKy.cpp#L238), [CatalogPages.cpp](frontend/qt/CatalogPages.cpp#L506).
 
 ## 6. Trang đăng ký học
 
@@ -292,7 +290,7 @@ Backend tìm vị trí đăng ký đầu tiên một lần, rồi tiếp tục d
 
 `TinhSoChoTrong()` tính số chỗ còn trống từ sĩ số tối đa và số đăng ký còn hiệu lực.
 
-Mã nguồn [HamSinhVien.cpp](backend/src/functions/HamSinhVien.cpp#L308), [HamDangKy.cpp](backend/src/functions/HamDangKy.cpp#L200), [AcademicPages.cpp](frontend/qt/AcademicPages.cpp#L841).
+Mã nguồn [HamSinhVien.cpp](backend/src/functions/HamSinhVien.cpp#L396), [HamDangKy.cpp](backend/src/functions/HamDangKy.cpp#L198), [AcademicPages.cpp](frontend/qt/AcademicPages.cpp#L804).
 
 ## 7. Trang nhập điểm
 
@@ -351,7 +349,7 @@ Niên khóa + học kỳ + mã môn + nhóm
 
 Bảng in hiển thị các đăng ký còn hiệu lực. Sinh viên có điểm -1 được hiển thị với nội dung “Chưa có điểm”. Khi in, chương trình xử lý bản nháp chưa lưu thông qua hộp thoại xác nhận.
 
-Mã nguồn [HamDiem.cpp](backend/src/functions/HamDiem.cpp#L85), [AcademicPages.cpp](frontend/qt/AcademicPages.cpp#L422).
+Mã nguồn [HamDiem.cpp](backend/src/functions/HamDiem.cpp#L75), [AcademicPages.cpp](frontend/qt/AcademicPages.cpp#L412).
 
 ## 8. Trang báo cáo điểm
 
@@ -444,7 +442,7 @@ Người dùng mở bảng trung bình hoặc tổng kết
 
 Kết quả được dùng chung cho hai bảng khi lớp đang chọn và các phiên bản dữ liệu liên quan còn phù hợp. Khi đổi lớp hoặc dữ liệu liên quan thay đổi, Qt yêu cầu backend lập lại báo cáo.
 
-Mã nguồn [HamDiem.cpp](backend/src/functions/HamDiem.cpp#L241), [AcademicPages.cpp](frontend/qt/AcademicPages.cpp#L226).
+Mã nguồn [HamDiem.cpp](backend/src/functions/HamDiem.cpp#L236), [AcademicPages.cpp](frontend/qt/AcademicPages.cpp#L217).
 
 ## 9. Các combobox
 
@@ -534,12 +532,12 @@ Cây môn học
 ### 9.8. Chọn tín chỉ lý thuyết và thực hành khi lọc môn học
 
 ~~~text
-Tập giá trị từ 0 đến 10 và lựa chọn Tất cả
+Lý thuyết từ 1 đến 20, thực hành từ 0 đến 20 và lựa chọn Tất cả
 → Qt hiển thị hai Combobox
 → Khi bấm Lọc, truyền giá trị đã chọn vào LocMonHoc()
 ~~~
 
-Mã nguồn [HamLopTinChi.cpp](backend/src/functions/HamLopTinChi.cpp#L335), [HamLop.cpp](backend/src/functions/HamLop.cpp#L136), [AcademicPages.cpp](frontend/qt/AcademicPages.cpp#L371), [CatalogPages.cpp](frontend/qt/CatalogPages.cpp#L145).
+Mã nguồn [HamLopTinChi.cpp](backend/src/functions/HamLopTinChi.cpp#L492), [HamLop.cpp](backend/src/functions/HamLop.cpp#L215), [AcademicPages.cpp](frontend/qt/AcademicPages.cpp#L366), [CatalogPages.cpp](frontend/qt/CatalogPages.cpp#L154).
 
 ## 10. Phân trang và cập nhật bảng
 
@@ -606,7 +604,7 @@ Lọc      → Lấy từ khóa + các điều kiện đã chọn → Gọi hàm
 
 Trang môn học và lớp tín chỉ chỉ áp dụng bộ lọc khi bấm nút Lọc. Trang lớp/sinh viên còn hỗ trợ tìm bằng Enter, và việc xóa từ khóa ở các ô tìm kiếm tương ứng có thể khôi phục danh sách đầy đủ.
 
-Mã nguồn [CatalogPages.cpp](frontend/qt/CatalogPages.cpp#L390), [Widgets.cpp](frontend/qt/Widgets.cpp#L453).
+Mã nguồn [CatalogPages.cpp](frontend/qt/CatalogPages.cpp#L538), [Widgets.cpp](frontend/qt/Widgets.cpp#L433).
 
 ## 11. Tóm tắt các cách lấy dữ liệu
 

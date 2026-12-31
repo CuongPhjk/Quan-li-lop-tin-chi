@@ -5,6 +5,20 @@
 #include <QSvgWidget>
 #include <algorithm>
 
+QVBoxLayout* column(QWidget* parent, int horizontal, int vertical, int spacing) {
+    auto* layout = new QVBoxLayout(parent);
+    layout->setContentsMargins(horizontal, vertical, horizontal, vertical);
+    layout->setSpacing(spacing);
+    return layout;
+}
+
+QHBoxLayout* toolbar(QWidget* parent, int spacing) {
+    auto* layout = new QHBoxLayout(parent);
+    layout->setContentsMargins(6, 6, 6, 6);
+    layout->setSpacing(spacing);
+    return layout;
+}
+
 QPixmap iconPixmap(const QString& file, const QString& tint, int size) {
     QFile resource(":/ptit/icons/" + file);
     if (!resource.open(QIODevice::ReadOnly)) return {};
@@ -130,8 +144,8 @@ void SidebarNavButton::paintEvent(QPaintEvent*) {
     }
 }
 
-Table::Table(std::initializer_list<QString> headers, const QString& empty, const char* emptyName)
-    : QTableWidget(0, static_cast<int>(headers.size())), empty_(label(empty, emptyName)) {
+Table::Table(std::initializer_list<QString> headers, const QString& empty)
+    : QTableWidget(0, static_cast<int>(headers.size())), empty_(label(empty, "emptyTableLabel")) {
     setHeaders(headers);
     verticalHeader()->hide();
     verticalHeader()->setDefaultSectionSize(33);
@@ -200,19 +214,51 @@ void Table::fixedColumn(int column, int width) {
     setColumnWidth(column, width);
 }
 
+namespace {
+class NoticeText : public QLabel {
+protected:
+    void paintEvent(QPaintEvent* event) override {
+        if (wordWrap() || fontMetrics().horizontalAdvance(text()) <= contentsRect().width()) {
+            QLabel::paintEvent(event);
+            return;
+        }
+        QPainter painter(this);
+        painter.setPen(palette().color(QPalette::WindowText));
+        painter.drawText(contentsRect(), Qt::AlignLeft | Qt::AlignVCenter,
+                         fontMetrics().elidedText(text(), Qt::ElideRight, contentsRect().width()));
+    }
+};
+}
+
+NotificationBanner::NotificationBanner(QHBoxLayout* row) : NotificationBanner() {
+    // Giữ chỗ trong hàng khi ẩn, không để độ dài thông báo làm dịch các nút.
+    auto* space = new QWidget;
+    space->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    space->setFixedHeight(36);
+    auto* layout = new QHBoxLayout(space);
+    layout->setContentsMargins(0, 0, 0, 0);
+    message_->setWordWrap(false);
+    message_->setMinimumWidth(1);
+    layout->addWidget(this, 0, Qt::AlignCenter);
+    row->addWidget(space, 1);
+}
+
 NotificationBanner::NotificationBanner() {
     QHBoxLayout* layout = new QHBoxLayout(this);
-    layout->setContentsMargins(14, 10, 14, 10);
-    layout->setSpacing(10);
+    layout->setContentsMargins(7, 4, 3, 4);
+    layout->setSpacing(4);
     icon_ = label({});
-    message_ = label({});
+    icon_->setFixedSize(18, 18);
+    icon_->setAlignment(Qt::AlignCenter);
+    message_ = new NoticeText;
+    message_->setObjectName("noticeMessage");
+    message_->setTextFormat(Qt::PlainText);
     message_->setWordWrap(true);
     layout->addWidget(icon_);
     layout->addWidget(message_, 1);
-    QPushButton* close = button("✕", "");
-    close->setStyleSheet("QPushButton { border: none; background: transparent; color: #94a3b8;"
-                        "font-size: 12px; font-weight: bold; padding: 2px 6px; border-radius: 4px; }"
-                        "QPushButton:hover { background: rgba(0,0,0,0.06); color: #475569; }");
+    QPushButton* close = button("×", "noticeClose");
+    close->setAccessibleName("Đóng thông báo");
+    close->setFixedSize(22, 22);
     connect(close, &QPushButton::clicked, this, &QWidget::hide);
     layout->addWidget(close);
     timer_.setSingleShot(true);
@@ -221,18 +267,19 @@ NotificationBanner::NotificationBanner() {
 }
 void NotificationBanner::message(const QString& text, NoticeKind kind, int duration) {
     const QString colors[][5] = {
-        {"✓", "#ecfdf5", "#a7f3d0", "#059669", "#047857"},
-        {"✕", "#fef2f2", "#fecaca", "#dc2626", "#b91c1c"},
-        {"⚠", "#fffbeb", "#fde68a", "#d97706", "#b45309"},
-        {"ℹ", "#eff6ff", "#bfdbfe", "#2563eb", "#1d4ed8"}
+        {"", "#ecfdf5", "#a7f3d0", "#059669", "#047857"},
+        {"prohibited.svg", "#fef2f2", "#fecaca", "#dc2626", "#b91c1c"},
+        {"warning.svg", "#fffbeb", "#fde68a", "#d97706", "#92400e"},
+        {"info.svg", "#eff6ff", "#bfdbfe", "#2563eb", "#1d4ed8"}
     };
     const QString* color = colors[static_cast<int>(kind)];
-    setStyleSheet(QString("NotificationBanner { background-color: %1; border: 1px solid %2; border-radius: 8px; }")
-                  .arg(color[1], color[2]));
-    icon_->setText(color[0]);
-    icon_->setStyleSheet("color: " + color[3] + "; font-size: 16px; font-weight: bold; background: transparent;");
+    setStyleSheet(QString("NotificationBanner { background: %1; border: 1px solid %2; border-radius: 5px; }"
+                          "QLabel#noticeMessage, QPushButton#noticeClose { color: %3; }")
+                  .arg(color[1], color[2], color[4]));
+    if (kind == NoticeKind::Success) icon_->setText("✓");
+    else icon_->setPixmap(iconPixmap(color[0], color[3], 18));
+    setToolTip(text);
     message_->setText(text);
-    message_->setStyleSheet("color: " + color[4] + "; font-size: 13px; background: transparent;");
     show();
     timer_.start(duration);
 }
@@ -360,10 +407,10 @@ Page::Page(const PhienBanDuLieu& versions, unsigned dependencies, bool dashboard
     mainColumn->setSpacing(0);
     QFrame* top = card("topbar");
     top->setFixedHeight(50);
-    QHBoxLayout* bar = new QHBoxLayout(top);
-    bar->setContentsMargins(16, 8, 16, 8);
-    bar->addWidget(label("PTIT - HỆ THỐNG QUẢN LÝ ĐÀO TẠO", "topbarTitle"));
-    bar->addStretch();
+    topBar = new QHBoxLayout(top);
+    topBar->setContentsMargins(16, 8, 16, 8);
+    topBar->addWidget(label("PTIT - HỆ THỐNG QUẢN LÝ ĐÀO TẠO", "topbarTitle"));
+    topBar->addStretch();
     mainColumn->addWidget(top);
     QScrollArea* scroll = new QScrollArea;
     scroll->setObjectName(dashboard ? "dashboardScroll" : "subjectScroll");
@@ -454,10 +501,11 @@ InlineNotice::InlineNotice() : banner_(new QFrame(this)), message_(label({})) {
     QSvgWidget* icon = new QSvgWidget(":/ptit/icons/prohibited.svg");
     icon->setFixedSize(20, 20);
     row->addWidget(icon);
+    message_->setObjectName("noticeMessage");
     message_->setTextFormat(Qt::PlainText);
     row->addWidget(message_);
     banner_->setStyleSheet("QFrame#inlineNotice { background: #fff1f2; border: 1px solid #fecdd3; border-radius: 6px; }"
-                          "QFrame#inlineNotice QLabel { color: #dc2626; font-size: 13px; background: transparent; border: none; }");
+                          "QFrame#inlineNotice QLabel { color: #b91c1c; background: transparent; border: none; }");
     banner_->hide();
     animation_.setDuration(220);
     animation_.setEasingCurve(QEasingCurve::OutCubic);

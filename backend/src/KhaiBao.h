@@ -1,14 +1,13 @@
 #pragma once
 
-#include <iostream>
 #include <string>
 #include <cstddef>
-#include <utility>
 
 using namespace std;
 
 const int MAXLOP = 10000;
 const int MAXLTC = 10000;
+const int MAXUNDO = 20;
 
 const int THU_TU_MAC_DINH = 0;
 const int THU_TU_TANG_DAN = 1;
@@ -133,6 +132,64 @@ struct PhienBanDuLieu {
 };
 
 // ==========================================
+// HOÀN TÁC
+// ==========================================
+
+enum LoaiThaoTac {
+    KHONG_CO,
+    THEM_MON, XOA_MON, SUA_MON,
+    THEM_LOP, XOA_LOP, SUA_LOP,
+    THEM_SV, XOA_SV, SUA_SV,
+    THEM_LTC, XOA_LTC, SUA_LTC,
+    HUY_LOP
+};
+
+struct UndoHuyLop {
+    int* dsMaLTC = nullptr;
+    int soLuong = 0;
+};
+
+struct ThaoTac {
+    LoaiThaoTac loai = KHONG_CO;
+    union {
+        Monhoc* mon = nullptr;
+        Lop* lop;
+        Sinhvien* sv;
+        Loptinchi* ltc;
+        UndoHuyLop* huyLop;
+    };
+};
+
+struct NodeUndo {
+    ThaoTac duLieu;
+    NodeUndo* next = nullptr;
+};
+
+// Truyền stack bằng tham chiếu, gọi GiaiPhongStackUndo khi dùng xong.
+struct StackUndo {
+    NodeUndo* top = nullptr;
+    int soLuong = 0;
+};
+
+void HuyDuLieuThaoTac(ThaoTac& tt);
+// Push chuyển quyền sở hữu vào stack. Pop chuyển sang biến tt đang rỗng.
+void PushUndo(StackUndo& stack, ThaoTac& tt);
+bool PopUndo(StackUndo& stack, ThaoTac& tt);
+void GiaiPhongStackUndo(StackUndo& stack);
+void BoThaoTacDau(StackUndo& stack);
+
+bool HoanTacMonHoc(StackUndo& stack, DS_MON_HOC& dsMonHoc, const DS_LTC& dsLTC,
+    const string& tenFileMonHoc, PhienBanDuLieu& phienBan, string& loi);
+bool HoanTacLop(StackUndo& stack, DS_LOP& dsLop, const string& tenFileLopSinhVien,
+    PhienBanDuLieu& phienBan, string& loi);
+bool HoanTacSinhVien(StackUndo& stack, DS_LOP& dsLop, DS_LTC& dsLTC, const string& maLopDangXem,
+    const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan, string& loi);
+bool HoanTacLopTinChi(StackUndo& stack, DS_LTC& dsLTC, treeMH dsMonHoc,
+    const string& tenFileLopTinChi, PhienBanDuLieu& phienBan, string& loi);
+bool HoanTacHuyLop(StackUndo& stack, DS_LTC& dsLTC, const string& tenFileLopTinChi,
+    PhienBanDuLieu& phienBan, string& loi);
+
+// ==========================================
 // KIỂU KẾT QUẢ
 // ==========================================
 
@@ -151,8 +208,6 @@ struct BaoCaoDiemLop {
     Dong* sinhVien = nullptr;
     int soSinhVien = 0;
 };
-
-
 
 // ==========================================
 // HÀM TIỆN ÍCH
@@ -199,20 +254,13 @@ void GiaiPhongDanhSachLop(DS_LOP& dsLop);
 int TimViTriLop(DS_LOP& dsLop, string maLop);
 Lop* TimLop(DS_LOP& dsLop, string maLop);
 bool ThemLop(DS_LOP& dsLop, Lop lop, string& loi);
-bool HieuChinhLop(
-    DS_LOP& dsLop,
-    string maLop,
-    string tenLopMoi,
-    bool& daThayDoi,
-    string& loi
-);
 bool XoaLop(DS_LOP& dsLop, string maLop, string& loi);
 bool ThemVaLuuLop(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan, Lop lop,
-    string& loi);
+    StackUndo& stack, string& loi);
 bool CapNhatVaLuuLop(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan,
-    string maLop, string tenLopMoi, bool& daThayDoi, string& loi);
+    string maLop, string tenLopMoi, bool& daThayDoi, StackUndo& stack, string& loi);
 bool XoaVaLuuLop(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan,
-    string maLop, string& loi);
+    string maLop, StackUndo& stack, string& loi);
 const Lop* LayLopTiepTheo(const DS_LOP& dsLop, int& viTri);
 Lop* LocLop(const DS_LOP& dsLop, int& soKetQua, string tuKhoa = {});
 
@@ -228,8 +276,6 @@ PTRSV TimSinhVienToanTruong(
 PTRSV TimSinhVienTheoMa(DS_LOP& dsLop, string maSV);
 void TaoMangTraCuuSinhVien(DS_LOP& dsLop);
 
-int SoSanhSinhVienTheoTen(const Sinhvien& sv1, const Sinhvien& sv2);
-PTRSV ChenSinhVienTheoTen(Lop& lop, Sinhvien sinhVien);
 bool ThemSinhVien(
     DS_LOP& dsLop,
     string maLop,
@@ -251,16 +297,15 @@ bool XoaSinhVien(
 );
 void GiaiPhongDanhSachSinhVien(PTRSV& dsSV);
 bool ThemVaLuuSinhVien(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan,
-    string maLop, Sinhvien sinhVien, string& loi);
+    string maLop, Sinhvien sinhVien, StackUndo& stack, string& loi);
 bool CapNhatVaLuuSinhVien(DS_LOP& dsLop, const string& tenFileLopSinhVien, PhienBanDuLieu& phienBan,
-    string maSV, Sinhvien duLieuMoi, bool& daThayDoi, string& loi);
+    string maSV, Sinhvien duLieuMoi, bool& daThayDoi, StackUndo& stack, string& loi);
 bool XoaVaLuuSinhVien(DS_LOP& dsLop, DS_LTC& dsLTC, const string& tenFileLopSinhVien,
-    PhienBanDuLieu& phienBan, string maSV, string& loi);
+    PhienBanDuLieu& phienBan, string maSV, StackUndo& stack, string& loi);
 bool TimThongTinSinhVien(DS_LOP& dsLop, string maSV, Sinhvien& ketQua, string& maLop);
 
 // Bên gọi chỉ giải phóng mảng con trỏ bằng delete[].
 PTRSV* LayDanhSachSinhVien(DS_LOP& dsLop, string maLop, int& soLuong, bool* lopTonTai = nullptr);
-void SapXepConTroSinhVienTheoMa(PTRSV danhSach[], int soLuong);
 void GiaiPhongThuTuSinhVien(DS_LOP& dsLop);
 // Mảng thuộc DS_LOP và có thể được thay khi đổi lớp hoặc sửa danh sách.
 PTRSV* LaySinhVienTheoMa(DS_LOP& dsLop, string maLop, int& soLuong, bool* lopTonTai = nullptr);
@@ -272,19 +317,10 @@ PTRSV* LocSinhVien(DS_LOP& dsLop, string maLop, string tuKhoa, int thuTu,
 // MÔN HỌC
 // ==========================================
 
-Monhoc ChuanHoaMonHoc(const Monhoc& monHoc);
 void GiaiPhongCayMonHoc(treeMH& root);
 void GiaiPhongDanhSachMonHoc(DS_MON_HOC& dsMonHoc);
 treeMH TimMonHoc(treeMH root, const string& maMH);
 bool ThemMonHoc(treeMH& root, int& n, const DS_LTC& dsLTC, Monhoc monHoc, string& loi);
-bool HieuChinhMonHoc(
-    treeMH& root,
-    string maMH,
-    Monhoc duLieuMoi,
-    bool& daThayDoi,
-    bool& doiTen,
-    string& loi
-);
 bool XoaMonHoc(
     treeMH& root,
     int& n,
@@ -292,15 +328,14 @@ bool XoaMonHoc(
     string& loi
 );
 bool ThemVaLuuMonHoc(DS_MON_HOC& dsMonHoc, const DS_LTC& dsLTC,
-    const string& tenFileMonHoc, PhienBanDuLieu& phienBan, Monhoc monHoc, string& loi);
+    const string& tenFileMonHoc, PhienBanDuLieu& phienBan, Monhoc monHoc, StackUndo& stack, string& loi);
 bool CapNhatVaLuuMonHoc(DS_MON_HOC& dsMonHoc, const string& tenFileMonHoc,
-    PhienBanDuLieu& phienBan, string maMH, Monhoc duLieuMoi, bool& daThayDoi, string& loi);
-bool XoaVaLuuMonHoc(DS_MON_HOC& dsMonHoc, const string& tenFileMonHoc, PhienBanDuLieu& phienBan, string maMH, string& loi);
+    PhienBanDuLieu& phienBan, string maMH, Monhoc duLieuMoi, bool& daThayDoi, StackUndo& stack, string& loi);
+bool XoaVaLuuMonHoc(DS_MON_HOC& dsMonHoc, const string& tenFileMonHoc, PhienBanDuLieu& phienBan, string maMH, StackUndo& stack, string& loi);
 string LayTenMonHoc(treeMH dsMonHoc, const string& maMH);
 
 // Bên gọi chỉ giải phóng mảng con trỏ bằng delete[].
 treeMH* LayDanhSachMonHoc(treeMH root, int n);
-void SapXepConTroMonHocTheoTen(treeMH danhSach[], int soLuong);
 // Mảng kết quả chứa địa chỉ node gốc, phải lọc lại sau khi cây môn học thay đổi.
 treeMH* LocMonHoc(DS_MON_HOC& dsMonHoc, int& soKetQua,
     string tuKhoa = {}, int lyThuyet = -1, int thucHanh = -1,
@@ -344,17 +379,15 @@ bool HieuChinhLopTinChi(
 bool XoaLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, int maLopTC, string& loi);
 int TinhSoChoTrong(const Loptinchi& lopTinChi);
 Loptinchi** LayLopThieuSiSo(DS_LTC& dsLTC, string nienKhoa, int hocKy, int& soKetQua);
-// Dùng danh sách xem trước khi dữ liệu lớp tín chỉ chưa thay đổi.
-bool HuyLopThieuSiSo(Loptinchi* const danhSach[], int soLuong, string& loi);
 
 bool ThemVaLuuLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, const string& tenFileLopTinChi,
-    PhienBanDuLieu& phienBan, Loptinchi lopTinChi, string& loi);
+    PhienBanDuLieu& phienBan, Loptinchi lopTinChi, StackUndo& stack, string& loi);
 bool CapNhatVaLuuLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, const string& tenFileLopTinChi,
-    PhienBanDuLieu& phienBan, int maLopTC, Loptinchi duLieuMoi, bool& daThayDoi, string& loi);
+    PhienBanDuLieu& phienBan, int maLopTC, Loptinchi duLieuMoi, bool& daThayDoi, StackUndo& stack, string& loi);
 bool XoaVaLuuLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, const string& tenFileLopTinChi,
-    PhienBanDuLieu& phienBan, int maLopTC, string& loi);
+    PhienBanDuLieu& phienBan, int maLopTC, StackUndo& stack, string& loi);
 bool HuyVaLuuLopThieuSiSo(DS_LTC& dsLTC, const string& tenFileLopTinChi, PhienBanDuLieu& phienBan,
-    Loptinchi* const danhSach[], int soLuong, string& loi);
+    Loptinchi* const danhSach[], int soLuong, StackUndo& stack, string& loi);
 // Mảng kết quả chứa địa chỉ lớp gốc, phải lọc lại sau khi danh sách thay đổi.
 Loptinchi** LocLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, string tuKhoa, string nienKhoa, int nhom, int hocKy,
     int& soKetQua);
@@ -374,8 +407,8 @@ void ChuanBiMangTraCuuDangKy(DS_LTC& dsLTC);
 void GiaiPhongMangTraCuuDangKy(DS_LTC& dsLTC);
 void GiaiPhongDanhSachDangKy(DS_LTC& dsLTC, Loptinchi& lop);
 int TimViTriDangKyDauTien(DS_LTC& dsLTC, const string& maSV);
-// Mã sinh viên đã chuẩn hóa. viTriChen cũng là vị trí chèn nếu chưa có đăng ký.
-PTRDK TimDangKy(DS_LTC& dsLTC, int maLopTC, const string& maSV, int& viTriChen);
+// Mã sinh viên đã chuẩn hóa.
+PTRDK TimDangKy(DS_LTC& dsLTC, int maLopTC, const string& maSV);
 bool SinhVienDaDangKy(DS_LTC& dsLTC, string maSV);
 
 bool DangKyLopTinChi(
@@ -420,10 +453,7 @@ PTRDK BatDauBangDiemIn(DS_LTC& dsLTC, string nienKhoa, int hocKy, string maMH, i
     string& loi);
 bool LayDongDiemInTiepTheo(DS_LOP& dsLop, PTRDK& node, string& maSV,
     string& ho, string& ten, float& diem);
-void LayHoTenBangDiem(DS_LOP& dsLop, const string& maSV, string& ho, string& ten);
 
-void GomDiem(DS_LTC& dsLTC, treeMH dsMonHoc, int soMonHoc, PTRSV sinhVien[], int soSinhVien,
-             string& loi, BaoCaoDiemLop& baoCao);
 void LapBaoCaoDiem(DS_LOP& dsLop, DS_LTC& dsLTC, treeMH dsMonHoc, int soMonHoc, string maLop,
     string& loi, BaoCaoDiemLop& baoCao);
 void GiaiPhongBaoCaoDiem(BaoCaoDiemLop& baoCao);

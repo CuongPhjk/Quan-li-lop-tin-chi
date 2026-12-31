@@ -139,6 +139,49 @@ void capturePreview(QWidget& widget, const char* name, bool editor = false) {
     if (!widget.grab().save(file)) qWarning() << "Cannot save screenshot" << file;
 }
 
+void checkNoticeLayout(MainWindow& window, bool credit) {
+    Page* page = navigate(window, credit ? "credit_class" : "registration");
+    auto* title = find<QLabel>(page, [](auto* item) { return item->objectName() == "pageTitle"; });
+    auto* action = findButton(page, credit ? "Hủy lớp thiếu sĩ số" : "Tìm sinh viên");
+    auto* submit = findButton(page, credit ? "Mở lớp tín chỉ" : "Xác nhận đăng ký");
+    auto* input = find<QLineEdit>(page, [](auto* item) { return item->objectName() == "subjectSearchInput"; });
+    auto bounds = [page](QWidget* widget) { return QRect(widget->mapTo(page, QPoint()), widget->size()); };
+    auto positions = [&] {
+        QApplication::processEvents();
+        QList<QRect> result{bounds(title), bounds(action), bounds(submit), bounds(input)};
+        for (auto* grid : page->findChildren<QTableWidget*>())
+            if (grid->isVisible()) result.append(bounds(grid));
+        return result;
+    };
+    for (int width : {1050, 1536}) {
+        window.resize(width, width == 1050 ? 680 : 900);
+        QApplication::processEvents();
+        const auto before = positions();
+        action->click();
+        check(positions() == before, "Showing a notice moved the page controls");
+        auto* notice = find<NotificationBanner>(page, [](auto*) { return true; });
+        auto* message = notice->findChild<QLabel*>("noticeMessage");
+        check(message && message->font().family() == "Segoe UI" && message->font().pixelSize() == 14,
+              "Notice font does not match the page");
+        check(message->fontMetrics().horizontalAdvance(message->text()) <= message->width(),
+              "The required field prompt is truncated");
+        const QRect box = bounds(notice);
+        check(box.left() > bounds(title).right() && box.top() < bounds(title).bottom()
+              && box.bottom() < bounds(input).top() && box.right() < (credit ? bounds(action).left() : page->width()),
+              "Notice does not fit beside the page title");
+        const auto name = QString("%1-notice-%2").arg(credit ? "credit" : "registration").arg(width);
+        capturePreview(window, name.toLatin1().constData());
+        const QString longMessage = QString("Không thể mở tệp dữ liệu để ghi: ") + QString(200, 'x');
+        notice->message(longMessage);
+        check(positions() == before && notice->toolTip() == longMessage,
+              "Long error text changed the layout or lost the full message");
+        auto* close = notice->findChild<QPushButton*>("noticeClose");
+        check(close && close->isVisible(), "Missing notice close button");
+        close->click();
+        check(!notice->isVisible() && positions() == before, "Closing a notice moved the page controls");
+    }
+}
+
 void checkCatalogCrud(MainWindow& window, const QString& year) {
     Page* page = navigate(window, "student");
     findButton(page, "Thêm lớp")->click();
@@ -156,6 +199,8 @@ void checkCatalogCrud(MainWindow& window, const QString& year) {
     check(row >= 0 && table(page)->item(row, 2)->text() == "Lớp Mới", "Class rename did not reach table");
     emit table(page)->cellDoubleClicked(row, 1);
     expectVisibleText(page, "Lớp Mới");
+    auto* undo = findButton(page, "Hoàn tác");
+    check(!undo->isEnabled(), "Class history leaked into student detail");
     findButton(page, "Thêm sinh viên")->click();
     capturePreview(window, "add-student", true);
     fieldAt(page, "Ví dụ: N21DCCN001")->setText("SVTEST");
@@ -168,6 +213,10 @@ void checkCatalogCrud(MainWindow& window, const QString& year) {
     rowAction(page, 1, "SVTEST", "Xóa sinh viên");
     expectVisibleText(page, "Đã xóa sinh viên.");
     check(rowWithCode(page, 1, "SVTEST") < 0, "Deleted student still in table");
+    undo->click();
+    check(rowWithCode(page, 1, "SVTEST") >= 0, "Undo did not restore student");
+    undo->click();
+    check(rowWithCode(page, 1, "SVTEST") < 0 && !undo->isEnabled(), "Undo student addition failed");
     findButton(page, "Quay lại danh sách lớp")->click();
     dialogChoice(false);
     rowAction(page, 1, "LOPTEST", "Xóa lớp");
@@ -177,7 +226,12 @@ void checkCatalogCrud(MainWindow& window, const QString& year) {
     expectVisibleText(page, "Đã xóa lớp.");
     check(rowWithCode(page, 1, "LOPTEST") < 0, "Deleted class still in table");
 
+    undo->click();
+    check(rowWithCode(page, 1, "LOPTEST") >= 0, "Undo did not restore class");
+    dialogChoice(true);
+    rowAction(page, 1, "LOPTEST", "Xóa lớp");
     page = navigate(window, "credit_class");
+    check(!findButton(page, "Hoàn tác")->isEnabled(), "Undo history survived navigation");
     findButton(page, "Mở lớp tín chỉ")->click();
     capturePreview(window, "add-credit-class", true);
     auto* course = find<QComboBox>(page, [](auto* box) { return box->placeholderText() == "Chọn mã môn học"; });
@@ -220,11 +274,19 @@ void checkCatalogCrud(MainWindow& window, const QString& year) {
     expectVisibleText(page, "Đã xóa lớp tín chỉ.");
     check(rowWithCode(page, 0, id) < 0, "Deleted credit class still in table");
     findButton(page, "Hủy")->click();
+    undo = findButton(page, "Hoàn tác");
+    undo->click();
+    check(rowWithCode(page, 0, id) == row && table(page)->item(row, 7)->text() == "51", "Undo deletion lost section ID");
+    undo->click();
+    check(table(page)->item(row, 7)->text() == "50", "Undo did not restore capacity");
+    undo->click();
+    check(rowWithCode(page, 0, id) < 0 && !undo->isEnabled(), "Undo section addition failed");
 }
 }
 
 int main(int argc, char** argv) {
     QApplication app(argc, argv);
+    StackUndo undoStack;
     try {
 #ifdef Q_OS_WIN
         for (const auto& font : {"segoeui.ttf", "seguisb.ttf", "segoeuib.ttf"})
@@ -233,10 +295,7 @@ int main(int argc, char** argv) {
 #endif
         QFile qss(":/ptit/styles/ptit.qss");
         check(qss.open(QIODevice::ReadOnly), "Cannot read application stylesheet");
-        auto style = QString::fromUtf8(qss.readAll());
-        style.replace("__CHEVRON_DOWN_ICON__", ":/ptit/icons/chevron_down.svg");
-        style.replace("__CHEVRON_UP_ICON__", ":/ptit/icons/chevron_up.svg");
-        app.setStyleSheet(style);
+        app.setStyleSheet(QString::fromUtf8(qss.readAll()));
         if (const auto output = qEnvironmentVariable("QLTC_QT_SCREENSHOTS"); !output.isEmpty()) {
             QDir directory(output);
             check(directory.mkpath("."), "Cannot create screenshot directory");
@@ -244,7 +303,7 @@ int main(int argc, char** argv) {
             napDuLieu(*data, QDir(QString::fromUtf8(QLTC_SOURCE_DATA_DIR)));
             MainWindow window(data->dsLop, data->dsLopTinChi, data->dsMonHoc,
                               data->phienBanDuLieu,
-                              data->tenFileLopSinhVien, data->tenFileMonHoc, data->tenFileLopTinChi, {});
+                              data->tenFileLopSinhVien, data->tenFileMonHoc, data->tenFileLopTinChi, undoStack, {});
             window.show();
             for (int width : {1050, 1536}) {
                 window.resize(width, width == 1050 ? 680 : 900);
@@ -285,7 +344,7 @@ int main(int argc, char** argv) {
         napDuLieu(*data, root);
         MainWindow window(data->dsLop, data->dsLopTinChi, data->dsMonHoc,
                           data->phienBanDuLieu,
-                          data->tenFileLopSinhVien, data->tenFileMonHoc, data->tenFileLopTinChi, {});
+                          data->tenFileLopSinhVien, data->tenFileMonHoc, data->tenFileLopTinChi, undoStack, {});
         window.show();
         for (const auto id : {"dashboard", "subject", "credit_class", "student", "registration", "score", "report"}) {
             Page* page = navigate(window, id);
@@ -299,6 +358,8 @@ int main(int argc, char** argv) {
             check(table(page)->horizontalHeader()->height() == 38,
                   "Every page must use the same ERP table header");
         }
+        checkNoticeLayout(window, true);
+        checkNoticeLayout(window, false);
         checkDashboardShortcuts(window);
         checkCatalogCrud(window, QString::fromUtf8(year));
         auto* view = navigate(window, "credit_class");
@@ -309,7 +370,7 @@ int main(int argc, char** argv) {
         for (int i = 0; i < 18; ++i) {
             check(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root,
                       data->tenFileLopTinChi, data->phienBanDuLieu,
-                      {0, "ZT101", year.toStdString(), 1, 20 + i, 1, 30}, errorLocLop),
+                      {0, "ZT101", year.toStdString(), 1, 20 + i, 1, 30}, undoStack, errorLocLop),
                   "Cannot add credit classes for pagination");
         }
         view->refresh();
@@ -343,9 +404,9 @@ int main(int argc, char** argv) {
         rowAction(view, 0, maBiXoa, "Xóa lớp tín chỉ");
         expectVisibleText(view, QString("Không thể mở tệp dữ liệu để ghi: ")
                               + QString::fromStdString(data->tenFileLopTinChi));
-        check(!TimLopTinChiTheoMa(data->dsLopTinChi, maBiXoa.toInt())
-              && table(view)->rowCount() == 1 && rowWithCode(view, 0, maBiXoa) < 0,
-              "Failed file write left a deleted credit class in the cached table");
+        check(TimLopTinChiTheoMa(data->dsLopTinChi, maBiXoa.toInt())
+              && table(view)->rowCount() == 2 && rowWithCode(view, 0, maBiXoa) >= 0,
+              "Failed file write lost a credit class");
 
         QApplication::processEvents();
         // Nạp lại file thay thế các đối tượng lớp, rồi chuyển trang trước khi gọi refresh.
@@ -362,7 +423,7 @@ int main(int argc, char** argv) {
         QApplication::processEvents();
         for (int i = 0; i < 18; ++i) {
             check(XoaVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root,
-                      data->tenFileLopTinChi, data->phienBanDuLieu, maDau + i, errorLocLop),
+                      data->tenFileLopTinChi, data->phienBanDuLieu, maDau + i, undoStack, errorLocLop),
                   "Cannot remove credit class fixture");
         }
         findButton(view, "1")->click();
@@ -373,7 +434,7 @@ int main(int argc, char** argv) {
         const int extraId = data->dsLopTinChi.maTiepTheo;
         check(ThemVaLuuLopTinChi(data->dsLopTinChi, data->dsMonHoc.root,
                   data->tenFileLopTinChi, data->phienBanDuLieu,
-                  {0, "ZT101", "2098-2099", 2, 2, 1, 30}, errorLocLop), "Cannot add filter fixture");
+                  {0, "ZT101", "2098-2099", 2, 2, 1, 30}, undoStack, errorLocLop), "Cannot add filter fixture");
         view->refresh();
         auto* yearFilter = find<QComboBox>(view, [](auto* box) { return box->accessibleName() == "Niên khóa"; });
         auto* groupFilter = find<QComboBox>(view, [](auto* box) { return box->accessibleName() == "Nhóm"; });
@@ -431,8 +492,8 @@ int main(int argc, char** argv) {
         rowAction(view, 1, "ZT121", "Xóa môn học");
         expectVisibleText(view, QString("Không thể mở tệp dữ liệu để ghi: ")
                               + QString::fromStdString(data->tenFileMonHoc));
-        check(!TimMonHoc(data->dsMonHoc.root, "ZT121") && table(view)->rowCount() == 2
-              && rowWithCode(view, 1, "ZT121") < 0, "Failed subject write retained a deleted node in the table");
+        check(TimMonHoc(data->dsMonHoc.root, "ZT121") && table(view)->rowCount() == 3
+              && rowWithCode(view, 1, "ZT121") >= 0 && !undoStack.top, "Failed write lost a subject or added history");
         QApplication::processEvents();
         string subjectReloadError;
         check(NapDanhSachMonHoc(data->dsMonHoc, data->dsLopTinChi, data->tenFileMonHoc,
@@ -504,6 +565,16 @@ int main(int argc, char** argv) {
         })->click();
         check(table(view)->item(0, 1)->text() != "INT104", "Deleting a subject left the sorted list stale");
         expectVisibleText(view, "Đã xóa môn học.");
+        auto* undoSubject = findButton(view, "Hoàn tác");
+        check(undoStack.soLuong == 3, "Changing subject sort cleared history");
+        undoSubject->setFocus();
+        QKeyEvent ctrlZ(QEvent::KeyPress, Qt::Key_Z, Qt::ControlModifier);
+        QApplication::sendEvent(undoSubject, &ctrlZ);
+        check(rowWithCode(view, 1, "INT104") == 0 && undoStack.soLuong == 2, "Ctrl+Z did not restore subject");
+        undoSubject->click();
+        check(TimMonHoc(data->dsMonHoc.root, "INT104")->mh.TENMH == "An Toàn Thông Tin", "Undo subject edit failed");
+        undoSubject->click();
+        check(!TimMonHoc(data->dsMonHoc.root, "INT104") && !undoSubject->isEnabled(), "Undo subject addition failed");
         QPersistentModelIndex subjectBeforeOtherChanges(table(view)->model()->index(0, 1));
 
         view = navigate(window, "student");
@@ -546,12 +617,12 @@ int main(int argc, char** argv) {
 
         string studentError;
         check(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu, "D26CQCN01",
-              {"N26DCCN022", "Lê Văn", "An", "Nam", "0901234567"}, studentError), "Cannot add a test student");
+              {"N26DCCN022", "Lê Văn", "An", "Nam", "0901234567"}, undoStack, studentError), "Cannot add a test student");
         view->refresh();
         check(!classBeforePhoneEdit.isValid() && classTable->item(0, 3)->text() == "22",
               "Adding a student did not refresh the class size");
         check(XoaVaLuuSinhVien(data->dsLop, data->dsLopTinChi, data->tenFileLopSinhVien, data->phienBanDuLieu,
-              "N26DCCN022", studentError), "Cannot remove the test student");
+              "N26DCCN022", undoStack, studentError), "Cannot remove the test student");
         view->refresh();
         check(classTable->item(0, 3)->text() == "21", "Removing a student did not refresh the class size");
 
@@ -576,8 +647,8 @@ int main(int argc, char** argv) {
         rowAction(view, 1, "N26DCCN021", "Xóa sinh viên");
         expectVisibleText(view, QString("Không thể mở tệp dữ liệu để ghi: ")
                               + QString::fromStdString(data->tenFileLopSinhVien));
-        check(!TimSinhVienTheoMa(data->dsLop, "N26DCCN021") && table(view)->rowCount() == 20
-              && rowWithCode(view, 1, "N26DCCN021") < 0, "Failed student write retained a deleted node in the table");
+        check(TimSinhVienTheoMa(data->dsLop, "N26DCCN021") && table(view)->rowCount() == 1
+              && rowWithCode(view, 1, "N26DCCN021") >= 0, "Failed write lost a student");
         check(NapDanhSachLopSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu,
                   tepSinhVienGoc, studentError), "Cannot restore student fixture");
         view->refresh();
@@ -616,6 +687,12 @@ int main(int argc, char** argv) {
         check(underfilledClass->HUYLOP && data->phienBanDuLieu.lopTinChi == versionBeforeCancel + 1,
               "Confirming the preview did not cancel the selected class");
         expectVisibleText(view, "Đã hủy 1 lớp tín chỉ thiếu sĩ số.");
+        findButton(view, "Hoàn tác")->click();
+        check(!underfilledClass->HUYLOP && !undoStack.top, "Undo cancellation failed");
+        underfilledYear->setCurrentIndex(underfilledYear->findData(QString::fromUtf8(previousYear)));
+        underfilledSemester->setCurrentIndex(1);
+        dialogChoice(true);
+        findButton(view, "Hủy lớp thiếu sĩ số")->click();
         view = navigate(window, "dashboard");
         check(table(view)->rowCount() == 1 && table(view)->item(0, 0)->text() == "4",
               "Dashboard did not display the cancelled class");
@@ -837,7 +914,7 @@ int main(int argc, char** argv) {
         // Verify the cached report is invalidated when a borrowed student node can change or disappear.
         view = navigate(window, "student");
         check(ThemVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu,
-              "D26CQCN01", {"N26DCCN022", "Lê Văn", "An", "Nam", "0901234567"}, studentError),
+              "D26CQCN01", {"N26DCCN022", "Lê Văn", "An", "Nam", "0901234567"}, undoStack, studentError),
               "Cannot add a student for the report refresh test");
         view = navigate(window, "report");
         check(!reportResult.isValid(), "Report was not cleared after a student was added");
@@ -850,7 +927,7 @@ int main(int argc, char** argv) {
         bool changedReportStudent = false;
         check(CapNhatVaLuuSinhVien(data->dsLop, data->tenFileLopSinhVien, data->phienBanDuLieu,
               "N26DCCN022", {"N26DCCN022", "Lê Văn", "Bình", "Nam", "0901234567"},
-              changedReportStudent, studentError) && changedReportStudent,
+              changedReportStudent, undoStack, studentError) && changedReportStudent,
               "Cannot edit the student used by the report");
         view = navigate(window, "report");
         findButton(view, "Bảng điểm tổng kết")->click();
@@ -860,7 +937,7 @@ int main(int argc, char** argv) {
 
         view = navigate(window, "student");
         check(XoaVaLuuSinhVien(data->dsLop, data->dsLopTinChi, data->tenFileLopSinhVien,
-              data->phienBanDuLieu, "N26DCCN022", studentError), "Cannot delete the student used by the report");
+              data->phienBanDuLieu, "N26DCCN022", undoStack, studentError), "Cannot delete the student used by the report");
         view = navigate(window, "report");
         findButton(view, "Điểm trung bình khóa học")->click();
         check(rowWithCode(view, 1, "N26DCCN022") < 0 && table(view)->item(0, 4)->text() == "8.5",
@@ -921,8 +998,10 @@ int main(int argc, char** argv) {
         });
         check(window.close() && data->dsLopTinChi.banNhap.bangDiem == nullptr,
               "Discarding the draft must allow exit and close the draft");
+        check(!undoStack.top && undoStack.soLuong == 0, "Closing the window must clear undo history");
         return 0;
     } catch (const std::exception& error) {
+        GiaiPhongStackUndo(undoStack);
         qCritical("%s", error.what());
         return 1;
     }

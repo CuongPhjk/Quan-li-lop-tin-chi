@@ -2,15 +2,10 @@
 #include "PageStyles.h"
 #include <memory>
 
+using UiText::q;
+using UiText::n;
+
 namespace {
-QString q(const std::string& text) { return QString::fromStdString(text); }
-QString n(int value) { return QString::number(value); }
-QVBoxLayout* cardBody(QFrame* frame, int margin = 12, int vertical = 10, int spacing = 10) {
-    QVBoxLayout* layout = new QVBoxLayout(frame);
-    layout->setContentsMargins(margin, vertical, margin, margin == 15 ? 15 : vertical);
-    layout->setSpacing(spacing);
-    return layout;
-}
 QString grade(double value, int decimals = -1) {
     if (value < 0) return "—";
     return decimals < 0 ? QString::number(value, 'g', 6) : QString::number(value, 'f', decimals);
@@ -22,6 +17,15 @@ void fillCombo(QComboBox* combo, Add addItems) {
     combo->clear();
     addItems(*combo);
     if (int index = combo->findData(previous); index >= 0) combo->setCurrentIndex(index);
+}
+
+void fillYears(QComboBox* combo, DS_LTC& dsLTC, bool onlyOpen) {
+    fillCombo(combo, [&](QComboBox& box) {
+        int count = 0;
+        string* years = LayNienKhoa(dsLTC, count, onlyOpen);
+        for (int i = 0; i < count; ++i) box.addItem(q(years[i]), q(years[i]));
+        GiaiPhongMang(years, count);
+    });
 }
 }
 
@@ -65,7 +69,7 @@ DashboardPage::DashboardPage(const PhienBanDuLieu& versions, DS_LOP& dsLop, DS_L
     lower->setSpacing(10);
     QFrame* attention = card("dashboardCard");
     attention->setMinimumHeight(280);
-    QVBoxLayout* left = cardBody(attention, 8, 8, 8);
+    QVBoxLayout* left = column(attention, 8, 8, 8);
     QHBoxLayout* title = new QHBoxLayout;
     title->setSpacing(12);
     title->addWidget(label("Lớp tín chỉ cần chú ý", "sectionTitle"));
@@ -78,7 +82,7 @@ DashboardPage::DashboardPage(const PhienBanDuLieu& versions, DS_LOP& dsLop, DS_L
     title->addWidget(all);
     left->addLayout(title);
     attention_ = new Table({"Mã LTC", "Mã MH", "Nhóm", "Đã đăng ký", "Tối thiểu", "Trạng thái"},
-                           "Chưa có dữ liệu", "emptyTableLabel");
+                           "Chưa có dữ liệu");
     attention_->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
     attention_->fixedColumn(5, 88);
     attention_->horizontalHeaderItem(0)->setToolTip("Mã lớp tín chỉ");
@@ -89,7 +93,7 @@ DashboardPage::DashboardPage(const PhienBanDuLieu& versions, DS_LOP& dsLop, DS_L
 
     QFrame* quick = card("dashboardCard");
     quick->setMinimumWidth(228);
-    QVBoxLayout* right = cardBody(quick, 8, 8, 8);
+    QVBoxLayout* right = column(quick, 8, 8, 8);
     QHBoxLayout* heading = new QHBoxLayout;
     heading->addWidget(label("Thao tác nhanh", "sectionTitle"));
     heading->addStretch();
@@ -147,9 +151,7 @@ ReportPage::ReportPage(const PhienBanDuLieu& versions, DS_LOP& dsLop, DS_LTC& ds
     body->addWidget(classLabel_);
 
     QFrame* filters = card("toolbar");
-    QHBoxLayout* controls = new QHBoxLayout(filters);
-    controls->setContentsMargins(6, 6, 6, 6);
-    controls->setSpacing(8);
+    QHBoxLayout* controls = toolbar(filters);
     classes_ = new QComboBox;
     classes_->setAccessibleName("Lớp hành chính");
     classes_->setMinimumWidth(180);
@@ -310,9 +312,7 @@ ScorePage::ScorePage(PhienBanDuLieu& versions, DS_LOP& dsLop, DS_LTC& dsLTC, tre
     body->addLayout(title);
 
     QFrame* filters = card("toolbar");
-    QHBoxLayout* row = new QHBoxLayout(filters);
-    row->setContentsMargins(6, 6, 6, 6);
-    row->setSpacing(8);
+    QHBoxLayout* row = toolbar(filters);
     const char* descriptions[] = {"Niên khóa", "Học kỳ", "Môn học", "Nhóm"};
     const int widths[] = {132, 114, 175, 128};
     QComboBox** combos[] = {&years_, &semesters_, &courses_, &groups_};
@@ -334,7 +334,7 @@ ScorePage::ScorePage(PhienBanDuLieu& versions, DS_LOP& dsLop, DS_LTC& dsLTC, tre
     emptyNotice_ = new InlineNotice;
     body->addWidget(emptyNotice_);
     QFrame* view = card("listPanel");
-    QVBoxLayout* layout = cardBody(view, 0, 0, 6);
+    QVBoxLayout* layout = column(view, 0, 0, 6);
     layout->addWidget(label("Danh sách sinh viên đã đăng ký", "sectionTitle"));
     classLabel_ = label("Chưa chọn lớp tín chỉ", "rangeLabel");
     classLabel_->setWordWrap(true);
@@ -365,12 +365,7 @@ ScorePage::Filter ScorePage::filter() const {
 }
 void ScorePage::populate(int from) {
     if (from <= 0) {
-        fillCombo(years_, [this](QComboBox& box) {
-            int yearCount = 0;
-            string* years = LayNienKhoa(dsLTC_, yearCount, true);
-            for (int i = 0; i < yearCount; ++i) box.addItem(q(years[i]), q(years[i]));
-            GiaiPhongMang(years, yearCount);
-        });
+        fillYears(years_, dsLTC_, true);
     }
     const string year = years_->currentData().toString().toStdString();
     if (from <= 1) {
@@ -604,11 +599,12 @@ RegistrationPage::RegistrationPage(PhienBanDuLieu& versions, DS_LOP& dsLop, DS_L
       dsMonHoc_(dsMonHoc),
       tenFileLopTinChi_(tenFileLopTinChi),
       phienBan_(versions) {
-    body->addWidget(label("Đăng ký học", "pageTitle"));
+    QHBoxLayout* heading = new QHBoxLayout;
+    heading->addWidget(label("Đăng ký học", "pageTitle"));
+    notice_ = new NotificationBanner(heading);
+    body->addLayout(heading);
     QFrame* filters = card("toolbar");
-    QHBoxLayout* controls = new QHBoxLayout(filters);
-    controls->setContentsMargins(6, 6, 6, 6);
-    controls->setSpacing(8);
+    QHBoxLayout* controls = toolbar(filters);
     studentInput_ = new QLineEdit;
     studentInput_->setObjectName("subjectSearchInput");
     studentInput_->setProperty("invalid", false);
@@ -654,7 +650,7 @@ RegistrationPage::RegistrationPage(PhienBanDuLieu& versions, DS_LOP& dsLop, DS_L
     QHBoxLayout* tables = new QHBoxLayout;
     tables->setSpacing(8);
     QFrame* openCard = card();
-    QVBoxLayout* availableLayout = cardBody(openCard, 10, 8, 6);
+    QVBoxLayout* availableLayout = column(openCard, 10, 8, 6);
     QLabel* openTitle = label("Lớp tín chỉ đang mở", "sectionTitle");
     openTitle->setWordWrap(true);
     availableLayout->addWidget(openTitle);
@@ -673,7 +669,7 @@ RegistrationPage::RegistrationPage(PhienBanDuLieu& versions, DS_LOP& dsLop, DS_L
     availableLayout->addWidget(openCount_);
     tables->addWidget(openCard, 7);
     QFrame* registeredCard = card();
-    QVBoxLayout* registeredLayout = cardBody(registeredCard, 10, 8, 6);
+    QVBoxLayout* registeredLayout = column(registeredCard, 10, 8, 6);
     QLabel* registeredTitle = label("Các lớp đã đăng ký trong học kỳ", "sectionTitle");
     registeredTitle->setWordWrap(true);
     registeredLayout->addWidget(registeredTitle);
@@ -691,8 +687,6 @@ RegistrationPage::RegistrationPage(PhienBanDuLieu& versions, DS_LOP& dsLop, DS_L
     hint->setWordWrap(true);
     body->addWidget(hint);
 
-    notice_ = new NotificationBanner;
-    body->addWidget(notice_);
     QHBoxLayout* actions = new QHBoxLayout;
     actions->addStretch();
     QPushButton* clear = button("Hủy chọn", "secondaryButton");
@@ -714,31 +708,24 @@ RegistrationPage::RegistrationPage(PhienBanDuLieu& versions, DS_LOP& dsLop, DS_L
     });
     connect(years_, &QComboBox::currentIndexChanged, this, &RegistrationPage::invalidateTerm);
     connect(semesters_, &QComboBox::currentIndexChanged, this, &RegistrationPage::invalidateTerm);
-    connect(find, &QPushButton::clicked, this, &RegistrationPage::findStudent);
-    connect(studentInput_, &QLineEdit::returnPressed, this, &RegistrationPage::findStudent);
+    auto search = [this, reset] {
+        findStudent();
+        if (studentInput_->property("invalid").toBool()) reset->start(3000);
+    };
+    connect(find, &QPushButton::clicked, this, search);
+    connect(studentInput_, &QLineEdit::returnPressed, this, search);
     connect(show, &QPushButton::clicked, this, &RegistrationPage::loadTerm);
     connect(clear, &QPushButton::clicked, this, &RegistrationPage::clearSelection);
     connect(submit, &QPushButton::clicked, this, &RegistrationPage::registerStudent);
-    connect(selections_, &QButtonGroup::idToggled, this, [this](int id, bool checked) {
-        if (checked) { selectedClass_ = id; notice_->hide(); }
-    });
-    connect(find, &QPushButton::clicked, reset, [this, reset] {
-        if (studentInput_->property("invalid").toBool()) reset->start(3000);
-    });
-    connect(studentInput_, &QLineEdit::returnPressed, reset, [this, reset] {
-        if (studentInput_->property("invalid").toBool()) reset->start(3000);
+    connect(selections_, &QButtonGroup::idToggled, this, [this](int, bool checked) {
+        if (checked) notice_->hide();
     });
     refresh();
 }
 void RegistrationPage::refresh() {
     if (!needsRefresh()) return;
     const QVariant previousYear = years_->currentData();
-    fillCombo(years_, [this](QComboBox& box) {
-        int yearCount = 0;
-        string* years = LayNienKhoa(dsLTC_, yearCount);
-        for (int i = 0; i < yearCount; ++i) box.addItem(q(years[i]), q(years[i]));
-        GiaiPhongMang(years, yearCount);
-    });
+    fillYears(years_, dsLTC_, false);
     if (!student_.isEmpty()) {
         Sinhvien student;
         string classCode;
@@ -809,7 +796,6 @@ void RegistrationPage::invalidateTerm() {
 }
 
 void RegistrationPage::clearTables() {
-    selectedClass_ = 0;
     for (QAbstractButton* existing : selections_->buttons()) selections_->removeButton(existing);
     available_->clearRows();
     registered_->clearRows();
@@ -858,16 +844,16 @@ void RegistrationPage::updateTableCounts() {
 void RegistrationPage::clearSelection() {
     notice_->hide();
     selections_->setExclusive(false);
-    for (QAbstractButton* control : selections_->buttons()) control->setChecked(false);
+    if (auto* selected = selections_->checkedButton()) selected->setChecked(false);
     selections_->setExclusive(true);
-    selectedClass_ = 0;
 }
 void RegistrationPage::registerStudent() {
     notice_->hide();
     if (student_.isEmpty()) { showNotice("Vui lòng xác nhận sinh viên trước"); return; }
     if (!termLoaded_) { showNotice("Vui lòng hiển thị lớp đang mở trước"); return; }
-    if (!selectedClass_) { showNotice("Vui lòng chọn lớp tín chỉ"); return; }
-    Loptinchi* lop = TimLopTinChiTheoMa(dsLTC_, selectedClass_);
+    const int selectedClass = selections_->checkedId();
+    if (selectedClass < 0) { showNotice("Vui lòng chọn lớp tín chỉ"); return; }
+    Loptinchi* lop = TimLopTinChiTheoMa(dsLTC_, selectedClass);
     if (lop == nullptr) {
         refresh();
         showNotice("Không tìm thấy lớp tín chỉ.");
@@ -877,7 +863,7 @@ void RegistrationPage::registerStudent() {
     if (confirm(this, "Xác nhận đăng ký", QString("Đăng ký môn %1 cho %2?")
                 .arg(tenMon).arg(student_), false) != QDialog::Accepted) return;
     std::string error;
-    if (!DangKyVaLuu(dsLTC_, dsLop_, tenFileLopTinChi_, phienBan_, selectedClass_, student_.toStdString(), error)) {
+    if (!DangKyVaLuu(dsLTC_, dsLop_, tenFileLopTinChi_, phienBan_, selectedClass, student_.toStdString(), error)) {
         refresh();
         showNotice(q(error));
         return;
@@ -888,6 +874,5 @@ void RegistrationPage::registerStudent() {
 }
 
 void RegistrationPage::showNotice(const QString& text, NoticeKind kind) {
-    notice_->setToolTip(text);
     notice_->message(text, kind, kind == NoticeKind::Success ? 3000 : 4000);
 }

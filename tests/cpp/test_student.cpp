@@ -4,9 +4,8 @@
 #include <fstream>
 #include <string>
 
-#include "../../backend/src/KhaiBao.h"
-
 int main() {
+    StackUndo undoStack;
     DuLieuKiemThu duLieu;
     std::string loi;
     bool daThayDoi;
@@ -101,7 +100,7 @@ int main() {
     assert(ThemVaLuuSinhVien(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu,
         "D21CQCN01",
         Sinhvien{"N21DCCN001", "Nguyen Van", "An", "Nam", "0901234567"},
-        loi
+        undoStack, loi
     ));
     int soLuongSinhVien;
     PTRSV* mangSinhVien = LayDanhSachSinhVien(duLieuFile.dsLop, "D21CQCN01", soLuongSinhVien);
@@ -121,26 +120,26 @@ int main() {
     assert(NapDanhSachLopSinhVien(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, fileSinhVien.string(), loi));
     assert(duLieuFile.dsLop.nodes[0].dssv->sv.TEN == "An");
     assert(duLieuFile.dsLop.nodes[0].dssv->next->sv.TEN == u8"Bình");
-    assert(XoaVaLuuSinhVien(duLieuFile.dsLop, duLieuFile.dsLopTinChi, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, "N21DCCN001", loi));
+    assert(XoaVaLuuSinhVien(duLieuFile.dsLop, duLieuFile.dsLopTinChi, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, "N21DCCN001", undoStack, loi));
     assert(duLieuFile.dsLop.soLuongTraCuu == 1 && duLieuFile.dsLop.sucChuaTraCuu == 2);
 
     // Dữ liệu giống nhau không cần ghi file, kể cả khi đường dẫn không ghi được.
     auto tenFileCu = duLieuFile.tenFileLopSinhVien;
     duLieuFile.tenFileLopSinhVien = (fileSinhVien / "sinhvien.txt").string();
-    assert(CapNhatVaLuuLop(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, "D21CQCN01", "  Cong   nghe thong tin ", daThayDoi, loi));
+    assert(CapNhatVaLuuLop(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, "D21CQCN01", "  Cong   nghe thong tin ", daThayDoi, undoStack, loi));
     assert(!daThayDoi);
     assert(CapNhatVaLuuSinhVien(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, "N21DCCN002",
-        {"N21DCCN002", u8"Trần Thị", u8"Bình", u8"Nữ", "0987654321"}, daThayDoi, loi));
+        {"N21DCCN002", u8"Trần Thị", u8"Bình", u8"Nữ", "0987654321"}, daThayDoi, undoStack, loi));
     assert(!daThayDoi);
-    assert(!CapNhatVaLuuLop(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, "D21CQCN01", u8"quản TRỊ kinh doanh 2", daThayDoi, loi));
-    assert(daThayDoi && duLieuFile.dsLop.nodes[0].TENLOP == u8"Quản Trị Kinh Doanh 2");
+    assert(!CapNhatVaLuuLop(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, "D21CQCN01", u8"quản TRỊ kinh doanh 2", daThayDoi, undoStack, loi));
+    assert(!daThayDoi && duLieuFile.dsLop.nodes[0].TENLOP == "Cong Nghe Thong Tin");
     assert(!ThemVaLuuSinhVien(duLieuFile.dsLop, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, "D21CQCN01",
-        {"SV01", "Le", "An", "Nam", "0901234567"}, loi));
+        {"SV01", "Le", "An", "Nam", "0901234567"}, undoStack, loi));
     int viTriLop;
-    assert(TimSinhVienToanTruong(duLieuFile.dsLop, "SV01", viTriLop) != nullptr);
-    assert(duLieuFile.dsLop.soLuongTraCuu == 2);
-    assert(!XoaVaLuuSinhVien(duLieuFile.dsLop, duLieuFile.dsLopTinChi, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, "N21DCCN002", loi));
-    assert(TimSinhVienToanTruong(duLieuFile.dsLop, "N21DCCN002", viTriLop) == nullptr);
+    assert(TimSinhVienToanTruong(duLieuFile.dsLop, "SV01", viTriLop) == nullptr);
+    assert(duLieuFile.dsLop.soLuongTraCuu == 1);
+    assert(!XoaVaLuuSinhVien(duLieuFile.dsLop, duLieuFile.dsLopTinChi, duLieuFile.tenFileLopSinhVien, duLieuFile.phienBanDuLieu, "N21DCCN002", undoStack, loi));
+    assert(TimSinhVienToanTruong(duLieuFile.dsLop, "N21DCCN002", viTriLop) != nullptr);
     assert(duLieuFile.dsLop.soLuongTraCuu == 1);
     duLieuFile.tenFileLopSinhVien = tenFileCu;
 
@@ -211,17 +210,14 @@ int main() {
     assert(viTriLop == 2 && duLieuFile.dsLop.nodes[2].soSinhVien == 3);
 
     // Đường dẫn rỗng phải báo lỗi khi có thao tác cần ghi file.
-    assert(CapNhatVaLuuLop(duLieuFile.dsLop, "", duLieuFile.phienBanDuLieu, "L0", "Lop rong", daThayDoi, loi));
+    assert(CapNhatVaLuuLop(duLieuFile.dsLop, "", duLieuFile.phienBanDuLieu, "L0", "Lop rong", daThayDoi, undoStack, loi));
     assert(!daThayDoi);
-    assert(!CapNhatVaLuuLop(duLieuFile.dsLop, "", duLieuFile.phienBanDuLieu, "L0", "Lop rong moi", daThayDoi, loi));
-    assert(daThayDoi && loi == u8"Không thể mở tệp dữ liệu để ghi: ");
-    assert(!XoaVaLuuLop(duLieuFile.dsLop, "", duLieuFile.phienBanDuLieu, "L0", loi));
+    assert(!CapNhatVaLuuLop(duLieuFile.dsLop, "", duLieuFile.phienBanDuLieu, "L0", "Lop rong moi", daThayDoi, undoStack, loi));
+    assert(!daThayDoi && loi == u8"Không thể mở tệp dữ liệu để ghi: ");
+    assert(!XoaVaLuuLop(duLieuFile.dsLop, "", duLieuFile.phienBanDuLieu, "L0", undoStack, loi));
     assert(loi == u8"Không thể mở tệp dữ liệu để ghi: ");
 
     std::filesystem::remove(fileSinhVien);
-    std::filesystem::remove("lop_test_temp.txt");
-    std::filesystem::remove("lop_test_backup.txt");
-    std::filesystem::remove("sinhvien_test_temp.txt");
-    std::filesystem::remove("sinhvien_test_backup.txt");
+    GiaiPhongStackUndo(undoStack);
     return 0;
 }

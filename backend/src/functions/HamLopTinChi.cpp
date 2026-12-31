@@ -107,16 +107,16 @@ bool ThemLopTinChi(
     return true;
 }
 
-bool XoaLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, int maLopTC, string& loi) {
+Loptinchi* TachLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, int maLopTC, string& loi) {
     loi.clear();
     int viTri = TimViTriLopTinChiTheoMa(dsLTC, maLopTC);
     if (viTri < 0) {
         loi = "Không tìm thấy lớp tín chỉ.";
-        return false;
+        return nullptr;
     }
     if (dsLTC.nodes[viTri]->dssvdk != nullptr) {
         loi = "Không thể xóa lớp tín chỉ đã có dữ liệu đăng ký.";
-        return false;
+        return nullptr;
     }
 
     for (int i = 0; i < dsLTC.soLuongTraCuu; ++i) {
@@ -125,12 +125,51 @@ bool XoaLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, int maLopTC, string& loi) {
     }
     treeMH monHoc = TimMonHoc(dsMonHoc, dsLTC.nodes[viTri]->MAMH);
     if (monHoc != nullptr) --monHoc->mh.soLopTinChi;
-    delete dsLTC.nodes[viTri];
+    Loptinchi* lop = dsLTC.nodes[viTri];
     for (int i = viTri; i < dsLTC.n - 1; ++i) {
         dsLTC.nodes[i] = dsLTC.nodes[i + 1];
     }
     dsLTC.nodes[--dsLTC.n] = nullptr;
+    return lop;
+}
+
+bool XoaLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, int maLopTC, string& loi) {
+    Loptinchi* lop = TachLopTinChi(dsLTC, dsMonHoc, maLopTC, loi);
+    if (!lop) return false;
+    delete lop;
     return true;
+}
+
+// Chèn lại lớp đã tách theo thứ tự mã, giữ nguyên mã tiếp theo và trạng thái hủy.
+void ChenLaiLopTinChi(DS_LTC& ds, treeMH dsMonHoc, Loptinchi* lop) {
+    int viTri = ds.n;
+    while (viTri > 0 && ds.nodes[viTri - 1]->MALOPTC > lop->MALOPTC) {
+        ds.nodes[viTri] = ds.nodes[viTri - 1];
+        --viTri;
+    }
+    ds.nodes[viTri] = lop;
+    ++ds.n;
+    for (int i = 0; i < ds.soLuongTraCuu; ++i) {
+        if (ds.dsTraCuu[i].viTriLopTinChi >= viTri) ++ds.dsTraCuu[i].viTriLopTinChi;
+    }
+    treeMH mon = TimMonHoc(dsMonHoc, lop->MAMH);
+    if (mon) ++mon->mh.soLopTinChi;
+}
+
+// Chỉ thay các trường được chỉnh sửa, giữ nguyên danh sách đăng ký và điểm.
+void GanThongTinLopTinChi(treeMH dsMonHoc, Loptinchi& lopHienTai,
+    const Loptinchi& duLieuMoi, treeMH monMoi) {
+    if (lopHienTai.MAMH != duLieuMoi.MAMH) {
+        treeMH monCu = TimMonHoc(dsMonHoc, lopHienTai.MAMH);
+        lopHienTai.MAMH = duLieuMoi.MAMH;
+        if (monCu != nullptr) --monCu->mh.soLopTinChi;
+        if (monMoi) ++monMoi->mh.soLopTinChi;
+    }
+    lopHienTai.NIENKHOA = duLieuMoi.NIENKHOA;
+    lopHienTai.HOCKY = duLieuMoi.HOCKY;
+    lopHienTai.NHOM = duLieuMoi.NHOM;
+    lopHienTai.SOSVMIN = duLieuMoi.SOSVMIN;
+    lopHienTai.SOSVMAX = duLieuMoi.SOSVMAX;
 }
 
 bool HieuChinhLopTinChi(
@@ -175,17 +214,7 @@ bool HieuChinhLopTinChi(
         loi = "Sĩ số tối đa mới nhỏ hơn số sinh viên đăng ký hiện tại.";
         return false;
     }
-    if (lopHienTai.MAMH != duLieuMoi.MAMH) {
-        treeMH monCu = TimMonHoc(dsMonHoc, lopHienTai.MAMH);
-        lopHienTai.MAMH = duLieuMoi.MAMH;
-        if (monCu != nullptr) --monCu->mh.soLopTinChi;
-        ++monMoi->mh.soLopTinChi;
-    }
-    lopHienTai.NIENKHOA = duLieuMoi.NIENKHOA;
-    lopHienTai.HOCKY = duLieuMoi.HOCKY;
-    lopHienTai.NHOM = duLieuMoi.NHOM;
-    lopHienTai.SOSVMIN = duLieuMoi.SOSVMIN;
-    lopHienTai.SOSVMAX = duLieuMoi.SOSVMAX;
+    GanThongTinLopTinChi(dsMonHoc, lopHienTai, duLieuMoi, monMoi);
     daThayDoi = true;
     return true;
 }
@@ -209,16 +238,16 @@ Loptinchi** LayLopThieuSiSo(DS_LTC& dsLTC, string nienKhoa, int hocKy, int& soKe
     return ketQua;
 }
 
-bool HuyLopThieuSiSo(Loptinchi* const danhSach[], int soLuong, string& loi) {
+bool HuyLopThieuSiSo(Loptinchi* const danhSach[], int soLuong, string& loi, UndoHuyLop& huy) {
     loi.clear();
-    if (danhSach == nullptr || soLuong <= 0) {
-        loi = "Không có lớp tín chỉ nào được xác nhận hủy.";
-        return false;
-    }
     for (int i = 0; i < soLuong; ++i) {
-        danhSach[i]->HUYLOP = true;
+        Loptinchi* lop = danhSach[i];
+        if (lop->HUYLOP) continue;
+        huy.dsMaLTC[huy.soLuong++] = lop->MALOPTC;
+        lop->HUYLOP = true;
     }
-    return true;
+    if (!huy.soLuong) loi = "Không có lớp tín chỉ nào được xác nhận hủy.";
+    return huy.soLuong > 0;
 }
 
 // ==========================================
@@ -237,36 +266,164 @@ bool NapDanhSachLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, string& tenFileLopTinC
     return true;
 }
 
-bool ThemVaLuuLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, const string& tenFileLopTinChi,
-    PhienBanDuLieu& phienBan, Loptinchi lopTinChi, string& loi) {
-    if (!ThemLopTinChi(dsLTC, dsMonHoc, lopTinChi, loi)) return false;
-    ++phienBan.lopTinChi;
-    return GhiDanhSachLopTinChi(tenFileLopTinChi, dsLTC, loi);
+bool LuuXoaLTC(DS_LTC& ds, treeMH dsMonHoc, const string& tep, int ma,
+    Loptinchi*& lop, string& loi) {
+    lop = TachLopTinChi(ds, dsMonHoc, ma, loi);
+    if (!lop) return false;
+    if (GhiDanhSachLopTinChi(tep, ds, loi)) return true;
+    ChenLaiLopTinChi(ds, dsMonHoc, lop);
+    lop = nullptr;
+    return false;
 }
 
-bool XoaVaLuuLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, const string& tenFileLopTinChi,
-    PhienBanDuLieu& phienBan, int maLopTC, string& loi) {
-    if (!XoaLopTinChi(dsLTC, dsMonHoc, maLopTC, loi)) return false;
-    ++phienBan.lopTinChi;
-    return GhiDanhSachLopTinChi(tenFileLopTinChi, dsLTC, loi);
+bool LuuSuaLTC(DS_LTC& ds, treeMH dsMonHoc, const string& tep, int ma,
+    const Loptinchi& moi, Loptinchi& cu, bool& daThayDoi, string& loi) {
+    Loptinchi* lop = TimLopTinChiTheoMa(ds, ma);
+    if (lop) {
+        cu = *lop;
+        cu.dssvdk = nullptr;
+    }
+    if (!HieuChinhLopTinChi(ds, dsMonHoc, ma, moi, daThayDoi, loi)) return false;
+    if (!daThayDoi || GhiDanhSachLopTinChi(tep, ds, loi)) return true;
+    GanThongTinLopTinChi(dsMonHoc, *lop, cu, TimMonHoc(dsMonHoc, cu.MAMH));
+    daThayDoi = false;
+    return false;
 }
 
-bool CapNhatVaLuuLopTinChi(DS_LTC& dsLTC, treeMH dsMonHoc, const string& tenFileLopTinChi,
-    PhienBanDuLieu& phienBan, int maLopTC, Loptinchi duLieuMoi, bool& daThayDoi, string& loi) {
-    if (!HieuChinhLopTinChi(dsLTC, dsMonHoc,
-                           maLopTC, duLieuMoi, daThayDoi, loi)) return false;
-    if (!daThayDoi) return true;
-    ++phienBan.lopTinChi;
-    return GhiDanhSachLopTinChi(tenFileLopTinChi, dsLTC, loi);
-}
-
-bool HuyVaLuuLopThieuSiSo(DS_LTC& dsLTC, const string& tenFileLopTinChi, PhienBanDuLieu& phienBan,
-    Loptinchi* const danhSach[], int soLuong, string& loi) {
-    if (!HuyLopThieuSiSo(danhSach, soLuong, loi)) {
+bool ThemVaLuuLopTinChi(DS_LTC& ds, treeMH dsMonHoc, const string& tep,
+    PhienBanDuLieu& phienBan, Loptinchi lop, StackUndo& stack, string& loi) {
+    if (!ThemLopTinChi(ds, dsMonHoc, lop, loi)) return false;
+    Loptinchi* moi = ds.nodes[ds.n - 1];
+    if (!GhiDanhSachLopTinChi(tep, ds, loi)) {
+        ds.maTiepTheo = moi->MALOPTC;
+        string loiKhoiPhuc;
+        XoaLopTinChi(ds, dsMonHoc, moi->MALOPTC, loiKhoiPhuc);
         return false;
     }
     ++phienBan.lopTinChi;
-    return GhiDanhSachLopTinChi(tenFileLopTinChi, dsLTC, loi);
+    ThaoTac tt;
+    tt.loai = THEM_LTC;
+    tt.ltc = new Loptinchi(*moi);
+    PushUndo(stack, tt);
+    return true;
+}
+
+bool XoaVaLuuLopTinChi(DS_LTC& ds, treeMH dsMonHoc, const string& tep,
+    PhienBanDuLieu& phienBan, int ma, StackUndo& stack, string& loi) {
+    ThaoTac tt;
+    tt.loai = XOA_LTC;
+    tt.ltc = nullptr;
+    if (!LuuXoaLTC(ds, dsMonHoc, tep, ma, tt.ltc, loi)) return false;
+    ++phienBan.lopTinChi;
+    PushUndo(stack, tt);
+    return true;
+}
+
+bool CapNhatVaLuuLopTinChi(DS_LTC& ds, treeMH dsMonHoc, const string& tep,
+    PhienBanDuLieu& phienBan, int ma, Loptinchi moi, bool& daThayDoi, StackUndo& stack, string& loi) {
+    Loptinchi cu;
+    if (!LuuSuaLTC(ds, dsMonHoc, tep, ma, moi, cu, daThayDoi, loi)) return false;
+    if (!daThayDoi) return true;
+    ++phienBan.lopTinChi;
+    ThaoTac tt;
+    tt.loai = SUA_LTC;
+    tt.ltc = new Loptinchi(cu);
+    PushUndo(stack, tt);
+    return true;
+}
+
+bool HoanTacLopTinChi(StackUndo& stack, DS_LTC& ds, treeMH dsMonHoc,
+    const string& tep, PhienBanDuLieu& phienBan, string& loi) {
+    ThaoTac* tt = stack.top ? &stack.top->duLieu : nullptr;
+    Loptinchi cu;
+    Loptinchi* daXoa;
+    bool thayDoi;
+    switch (tt ? tt->loai : KHONG_CO) {
+        case THEM_LTC:
+            if (!LuuXoaLTC(ds, dsMonHoc, tep, tt->ltc->MALOPTC, daXoa, loi)) return false;
+            delete daXoa;
+            break;
+        case XOA_LTC: {
+            Loptinchi* lop = tt->ltc;
+            if (ds.n >= MAXLTC || TimLopTinChiTheoMa(ds, lop->MALOPTC)
+                || TimLopTinChi(ds, lop->NIENKHOA, lop->HOCKY, lop->MAMH, lop->NHOM)) {
+                loi = "Không thể khôi phục lớp tín chỉ.";
+                return false;
+            }
+            ChenLaiLopTinChi(ds, dsMonHoc, lop);
+            if (!GhiDanhSachLopTinChi(tep, ds, loi)) {
+                string loiKhoiPhuc;
+                TachLopTinChi(ds, dsMonHoc, lop->MALOPTC, loiKhoiPhuc);
+                return false;
+            }
+            tt->ltc = nullptr;  // Danh sách đã nhận lại quyền sở hữu lớp.
+            break;
+        }
+        case SUA_LTC:
+            if (!LuuSuaLTC(ds, dsMonHoc, tep, tt->ltc->MALOPTC, *tt->ltc, cu, thayDoi, loi)) return false;
+            break;
+        default:
+            loi = "Không có thao tác lớp tín chỉ để hoàn tác.";
+            return false;
+    }
+    ++phienBan.lopTinChi;
+    BoThaoTacDau(stack);
+    return true;
+}
+
+bool HuyVaLuuLopThieuSiSo(DS_LTC& ds, const string& tep, PhienBanDuLieu& phienBan,
+    Loptinchi* const danhSach[], int soLuong, StackUndo& stack, string& loi) {
+    if (!danhSach || soLuong <= 0) {
+        loi = "Không có lớp tín chỉ nào được xác nhận hủy.";
+        return false;
+    }
+    for (int i = 0; i < soLuong; ++i) {
+        Loptinchi* lop = danhSach[i];
+        if (!lop || TimLopTinChiTheoMa(ds, lop->MALOPTC) != lop) {
+            loi = "Danh sách lớp cần hủy không hợp lệ.";
+            return false;
+        }
+    }
+    ThaoTac tt;
+    tt.loai = HUY_LOP;
+    tt.huyLop = new UndoHuyLop{new int[soLuong], 0};
+    UndoHuyLop& huy = *tt.huyLop;
+    if (!HuyLopThieuSiSo(danhSach, soLuong, loi, huy)
+        || !GhiDanhSachLopTinChi(tep, ds, loi)) {
+        for (int i = 0; i < huy.soLuong; ++i)
+            TimLopTinChiTheoMa(ds, huy.dsMaLTC[i])->HUYLOP = false;
+        HuyDuLieuThaoTac(tt);
+        return false;
+    }
+    ++phienBan.lopTinChi;
+    PushUndo(stack, tt);
+    return true;
+}
+
+bool HoanTacHuyLop(StackUndo& stack, DS_LTC& ds, const string& tep,
+    PhienBanDuLieu& phienBan, string& loi) {
+    if (!stack.top || stack.top->duLieu.loai != HUY_LOP) {
+        loi = "Không có thao tác hủy lớp để hoàn tác.";
+        return false;
+    }
+    const UndoHuyLop& huy = *stack.top->duLieu.huyLop;
+    for (int i = 0; i < huy.soLuong; ++i) {
+        Loptinchi* lop = TimLopTinChiTheoMa(ds, huy.dsMaLTC[i]);
+        if (!lop || !lop->HUYLOP) {
+            loi = "Danh sách lớp đã thay đổi, không thể hoàn tác hủy lớp.";
+            return false;
+        }
+    }
+    for (int i = 0; i < huy.soLuong; ++i)
+        TimLopTinChiTheoMa(ds, huy.dsMaLTC[i])->HUYLOP = false;
+    if (!GhiDanhSachLopTinChi(tep, ds, loi)) {
+        for (int i = 0; i < huy.soLuong; ++i)
+            TimLopTinChiTheoMa(ds, huy.dsMaLTC[i])->HUYLOP = true;
+        return false;
+    }
+    ++phienBan.lopTinChi;
+    BoThaoTacDau(stack);
+    return true;
 }
 
 // ==========================================

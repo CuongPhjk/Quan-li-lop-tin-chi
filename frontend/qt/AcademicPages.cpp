@@ -143,9 +143,11 @@ ReportPage::ReportPage(const PhienBanDuLieu& versions, DS_LOP& dsLop, DS_LTC& ds
       dsLTC_(dsLTC),
       dsMonHoc_(dsMonHoc),
       soMonHoc_(soMonHoc) {
+    QHBoxLayout* heading = new QHBoxLayout;
     title_ = label({}, "pageTitle");
-    title_->setWordWrap(true);
-    body->addWidget(title_);
+    heading->addWidget(title_);
+    notice_ = new NotificationBanner(heading);
+    body->addLayout(heading);
     classLabel_ = label({}, "rangeLabel");
     classLabel_->setWordWrap(true);
     body->addWidget(classLabel_);
@@ -165,8 +167,6 @@ ReportPage::ReportPage(const PhienBanDuLieu& versions, DS_LOP& dsLop, DS_LTC& ds
     controls->addWidget(average_);
     controls->addWidget(summary_);
     body->addWidget(filters);
-    notice_ = new NotificationBanner;
-    body->addWidget(notice_);
     table_ = new Table({}, "Chưa có dữ liệu");
     table_->setMinimumHeight(270);
     body->addWidget(table_, 1);
@@ -190,7 +190,6 @@ void ReportPage::refresh() {
             box.addItem(q(lop->MALOP) + " – " + q(lop->TENLOP), q(lop->MALOP));
         }
     });
-    notice_->hide();
     clearReport();
     average_->setEnabled(classes_->count() > 0);
     summary_->setEnabled(classes_->count() > 0);
@@ -198,6 +197,7 @@ void ReportPage::refresh() {
 }
 
 void ReportPage::clearReport() {
+    notice_->hide();
     loaded_ = false;
     average_->setChecked(false);
     summary_->setChecked(false);
@@ -302,7 +302,7 @@ ScorePage::ScorePage(PhienBanDuLieu& versions, DS_LOP& dsLop, DS_LTC& dsLTC, tre
       phienBan_(versions) {
     QHBoxLayout* title = new QHBoxLayout;
     title->addWidget(label("Nhập điểm", "pageTitle"));
-    title->addStretch();
+    notice_ = new NotificationBanner(title);
     QPushButton* show = button("Hiển thị danh sách", "primaryButton");
     QPushButton* print = button("In bảng điểm", "secondaryButton");
     connect(show, &QPushButton::clicked, this, &ScorePage::loadSelected);
@@ -324,15 +324,11 @@ ScorePage::ScorePage(PhienBanDuLieu& versions, DS_LOP& dsLop, DS_LTC& dsLTC, tre
         combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
         row->addWidget(field(descriptions[i], combo), i == 2 ? 1 : 0);
         connect(combo, &QComboBox::currentIndexChanged, this, [this, i] {
-            emptyNotice_->dismiss();
+            notice_->hide();
             populate(i + 1);
         });
     }
     body->addWidget(filters);
-    notice_ = new NotificationBanner;
-    body->addWidget(notice_);
-    emptyNotice_ = new InlineNotice;
-    body->addWidget(emptyNotice_);
     QFrame* view = card("listPanel");
     QVBoxLayout* layout = column(view, 0, 0, 6);
     layout->addWidget(label("Danh sách sinh viên đã đăng ký", "sectionTitle"));
@@ -405,12 +401,11 @@ void ScorePage::refresh() {
     if (changed) markRefreshed();
 }
 void ScorePage::loadSelected() {
-    emptyNotice_->dismiss();
     if (!confirmLeave()) return;
     load(filter(), true);
 }
 void ScorePage::load(Filter selection, bool notifyEmpty) {
-    emptyNotice_->dismiss();
+    notice_->hide();
     for (int i = 0; i < table_->rowCount(); ++i) {
         if (QWidget* entry = table_->cellWidget(i, 4)) entry->removeEventFilter(this);
     }
@@ -460,13 +455,13 @@ void ScorePage::load(Filter selection, bool notifyEmpty) {
     classLabel_->setText(loaded_.valid()
         ? scoreHeading(loaded_.year, loaded_.semester, loaded_.subject, loaded_.group)
         : QString("Chưa chọn lớp tín chỉ"));
-    if (notifyEmpty && soLuong == 0 && error.empty()) emptyNotice_->message("Không có dữ liệu");
+    if (notifyEmpty && soLuong == 0 && error.empty()) notice_->message("Không có dữ liệu", NoticeKind::Error, 2000);
 }
 void ScorePage::printScores() {
-    emptyNotice_->dismiss();
+    notice_->hide();
     if (!confirmLeave()) return;
     Filter selection = filter();
-    if (!selection.valid()) { emptyNotice_->message("Không có dữ liệu"); return; }
+    if (!selection.valid()) { notice_->message("Không có dữ liệu", NoticeKind::Error, 2000); return; }
     std::string error;
     PTRDK node = BatDauBangDiemIn(dsLTC_, selection.year.toStdString(), selection.semester,
                                  selection.subject.toStdString(), selection.group, error);

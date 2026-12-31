@@ -139,26 +139,38 @@ void capturePreview(QWidget& widget, const char* name, bool editor = false) {
     if (!widget.grab().save(file)) qWarning() << "Cannot save screenshot" << file;
 }
 
-void checkNoticeLayout(MainWindow& window, bool credit) {
-    Page* page = navigate(window, credit ? "credit_class" : "registration");
+QList<QRect> controlPositions(QWidget* view) {
+    QApplication::processEvents();
+    QList<QRect> result;
+    for (auto* item : view->findChildren<QWidget*>()) {
+        if (!item->isVisible() || item->objectName() == "noticeClose") continue;
+        if (item->objectName() == "pageTitle" || qobject_cast<QPushButton*>(item)
+            || qobject_cast<QTableWidget*>(item) || qobject_cast<QLineEdit*>(item)
+            || qobject_cast<QComboBox*>(item) || qobject_cast<QSpinBox*>(item))
+            result.append(QRect(item->mapTo(view, QPoint()), item->size()));
+    }
+    return result;
+}
+
+void checkNoticeLayout(MainWindow& window, const QString& id, bool detail = false) {
+    Page* page = navigate(window, id);
+    if (detail) emit table(page)->cellDoubleClicked(0, 1);
     auto* title = find<QLabel>(page, [](auto* item) { return item->objectName() == "pageTitle"; });
-    auto* action = findButton(page, credit ? "Hủy lớp thiếu sĩ số" : "Tìm sinh viên");
-    auto* submit = findButton(page, credit ? "Mở lớp tín chỉ" : "Xác nhận đăng ký");
-    auto* input = find<QLineEdit>(page, [](auto* item) { return item->objectName() == "subjectSearchInput"; });
     auto bounds = [page](QWidget* widget) { return QRect(widget->mapTo(page, QPoint()), widget->size()); };
-    auto positions = [&] {
-        QApplication::processEvents();
-        QList<QRect> result{bounds(title), bounds(action), bounds(submit), bounds(input)};
-        for (auto* grid : page->findChildren<QTableWidget*>())
-            if (grid->isVisible()) result.append(bounds(grid));
-        return result;
-    };
     for (int width : {1050, 1536}) {
         window.resize(width, width == 1050 ? 680 : 900);
         QApplication::processEvents();
-        const auto before = positions();
-        action->click();
-        check(positions() == before, "Showing a notice moved the page controls");
+        const auto before = controlPositions(page);
+        if (!detail && id == "credit_class") findButton(page, "Hủy lớp thiếu sĩ số")->click();
+        else if (id == "registration") findButton(page, "Tìm sinh viên")->click();
+        else if (!detail && id == "student") {
+            dialogChoice(true);
+            rowAction(page, 1, "D26CQCN01", "Xóa lớp");
+        } else {
+            for (auto* banner : page->findChildren<NotificationBanner*>())
+                if (banner->parentWidget()->isVisible()) banner->message("Đã hoàn tác.", NoticeKind::Success);
+        }
+        check(controlPositions(page) == before, "Showing a notice moved the page controls");
         auto* notice = find<NotificationBanner>(page, [](auto*) { return true; });
         auto* message = notice->findChild<QLabel*>("noticeMessage");
         check(message && message->font().family() == "Segoe UI" && message->font().pixelSize() == 14,
@@ -167,18 +179,20 @@ void checkNoticeLayout(MainWindow& window, bool credit) {
               "The required field prompt is truncated");
         const QRect box = bounds(notice);
         check(box.left() > bounds(title).right() && box.top() < bounds(title).bottom()
-              && box.bottom() < bounds(input).top() && box.right() < (credit ? bounds(action).left() : page->width()),
+              && box.bottom() > bounds(title).top() && page->rect().contains(box),
               "Notice does not fit beside the page title");
-        const auto name = QString("%1-notice-%2").arg(credit ? "credit" : "registration").arg(width);
+        for (const auto& control : before)
+            check(!box.intersects(control), "Notice overlaps a page control");
+        const auto name = id + (detail ? "-detail" : "") + "-notice-" + QString::number(width);
         capturePreview(window, name.toLatin1().constData());
         const QString longMessage = QString("Không thể mở tệp dữ liệu để ghi: ") + QString(200, 'x');
         notice->message(longMessage);
-        check(positions() == before && notice->toolTip() == longMessage,
+        check(controlPositions(page) == before && notice->toolTip() == longMessage,
               "Long error text changed the layout or lost the full message");
         auto* close = notice->findChild<QPushButton*>("noticeClose");
         check(close && close->isVisible(), "Missing notice close button");
         close->click();
-        check(!notice->isVisible() && positions() == before, "Closing a notice moved the page controls");
+        check(!notice->isVisible() && controlPositions(page) == before, "Closing a notice moved the page controls");
     }
 }
 
@@ -190,9 +204,22 @@ void checkCatalogCrud(MainWindow& window, const QString& year) {
     fieldAt(page, "Nhập tên lớp")->setText("lớp kiểm thử");
     findButton(page, "Lưu")->click();
     expectVisibleText(page, "Đã thêm lớp.");
+    QApplication::processEvents();
+    auto* status = find<QLabel>(page, [](auto* item) { return item->objectName() == "dialogStatus"; });
+    check(status->wordWrap() && status->mapTo(page, QPoint()).y() + status->height()
+          <= findButton(page, "Lưu")->mapTo(page, QPoint()).y(), "Form status must appear above the buttons");
     rowAction(page, 1, "LOPTEST", "Cập nhật lớp");
     check(fieldAt(page, "Nhập tên lớp")->text() == "Lớp Kiểm Thử", "Existing class name missing in edit form");
-    fieldAt(page, "Nhập tên lớp")->setText("lớp MỚI");
+    auto* className = fieldAt(page, "Nhập tên lớp");
+    className->setText("@@@@");
+    findButton(page, "Lưu")->click();
+    QApplication::processEvents();
+    capturePreview(window, "edit-class-invalid", true);
+    auto* error = find<QLabel>(page, [](auto* item) { return item->objectName() == "fieldError"; });
+    check(error->wordWrap() && error->mapTo(page, QPoint()).y() >= className->mapTo(page, QPoint()).y() + className->height()
+          && error->height() >= error->heightForWidth(error->width()), "Class error must wrap below the input");
+    className->setText("lớp MỚI");
+    check(!error->isVisible(), "Correcting the class name did not clear the error");
     findButton(page, "Lưu")->click();
     expectVisibleText(page, "Đã cập nhật lớp.");
     int row = rowWithCode(page, 1, "LOPTEST");
@@ -358,8 +385,10 @@ int main(int argc, char** argv) {
             check(table(page)->horizontalHeader()->height() == 38,
                   "Every page must use the same ERP table header");
         }
-        checkNoticeLayout(window, true);
-        checkNoticeLayout(window, false);
+        for (auto id : {"student", "subject", "credit_class", "registration", "score", "report"})
+            checkNoticeLayout(window, id);
+        checkNoticeLayout(window, "student", true);
+        checkNoticeLayout(window, "credit_class", true);
         checkDashboardShortcuts(window);
         checkCatalogCrud(window, QString::fromUtf8(year));
         auto* view = navigate(window, "credit_class");
@@ -523,6 +552,7 @@ int main(int argc, char** argv) {
         fieldAt(view, "Nhập tên môn học")->setText("mẠng máy tính");
         findButton(view, "Lưu")->click();
         expectVisibleText(view, "Đã thêm môn học.");
+        capturePreview(window, "add-subject-success", true);
         QFile subjects(root.filePath("monhoc.txt"));
         check(subjects.open(QIODevice::ReadOnly) && subjects.readAll().contains("INT103|Mạng Máy Tính|"), "New subject was not saved");
         subjects.close();
@@ -825,6 +855,10 @@ int main(int argc, char** argv) {
         });
         scoreSemester->setCurrentIndex(scoreSemester->findData(3));
         check(scoreCourses->count() == 0, "Score course selector retained courses from another semester");
+        const auto emptyScoreLayout = controlPositions(view);
+        findButton(view, "Hiển thị danh sách")->click();
+        check(controlPositions(view) == emptyScoreLayout, "Empty score notice moved the controls");
+        find<NotificationBanner>(view, [](auto* item) { return item->toolTip() == "Không có dữ liệu"; });
         scoreSemester->setCurrentIndex(scoreSemester->findData(1));
         check(scoreCourses->count() == 2
               && scoreCourses->itemData(0).toString() == "INT101"

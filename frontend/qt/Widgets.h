@@ -55,7 +55,6 @@ enum class NoticeKind { Success, Error, Warning, Info };
 class NotificationBanner : public QFrame {
     Q_OBJECT
 public:
-    NotificationBanner();
     explicit NotificationBanner(QHBoxLayout* row);
     void message(const QString& text, NoticeKind kind = NoticeKind::Error, int duration = 3000);
 private:
@@ -112,22 +111,4 @@ private:
     unsigned dependencies_;
     PhienBanDuLieu displayedVersions_{};
     bool hasDisplayedData_ = false;
-};
-
-class InlineNotice : public QWidget {
-public:
-    InlineNotice();
-    void message(const QString& message);
-    void dismiss();
-    QSize sizeHint() const override { return {280, 40}; }
-protected:
-    void resizeEvent(QResizeEvent* event) override;
-    void hideEvent(QHideEvent* event) override;
-private:
-    void position();
-    QFrame* banner_;
-    QLabel* message_;
-    QVariantAnimation animation_;
-    QTimer timer_;
-    double progress_ = 0;
 };

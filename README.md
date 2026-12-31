@@ -47,7 +47,7 @@ Stack là danh sách liên kết đơn giữ tối đa 20 thao tác trong RAM. T
 
 - Trình biên dịch hỗ trợ **C++17** như MSVC hoặc MinGW.
 - **CMake 3.16+** theo cấu hình project. Ví dụ dùng bộ tạo Visual Studio 2022 bên dưới cần **CMake 3.21+**.
-- **Qt 6.6+** với các module **Widgets**, **Svg** và **SvgWidgets**.
+- **Qt 6.6+** với các module **Widgets** và **Svg**.
 
 > [!IMPORTANT]
 > Chọn bộ Qt đúng với trình biên dịch sẽ dùng. Sau khi clone, có thể chạy `code .` trong thư mục gốc để mở project bằng VS Code.

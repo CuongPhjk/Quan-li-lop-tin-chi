@@ -2,7 +2,6 @@
 #include "PageStyles.h"
 
 #include <QSvgRenderer>
-#include <QSvgWidget>
 #include <algorithm>
 
 QVBoxLayout* column(QWidget* parent, int horizontal, int vertical, int spacing) {
@@ -218,7 +217,7 @@ namespace {
 class NoticeText : public QLabel {
 protected:
     void paintEvent(QPaintEvent* event) override {
-        if (wordWrap() || fontMetrics().horizontalAdvance(text()) <= contentsRect().width()) {
+        if (fontMetrics().horizontalAdvance(text()) <= contentsRect().width()) {
             QLabel::paintEvent(event);
             return;
         }
@@ -230,20 +229,16 @@ protected:
 };
 }
 
-NotificationBanner::NotificationBanner(QHBoxLayout* row) : NotificationBanner() {
-    // Giữ chỗ trong hàng khi ẩn, không để độ dài thông báo làm dịch các nút.
+NotificationBanner::NotificationBanner(QHBoxLayout* row) {
+    // Giữ chỗ giữa tiêu đề và các nút ngay cả khi thông báo ẩn hoặc rất dài.
     auto* space = new QWidget;
     space->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     space->setFixedHeight(36);
-    auto* layout = new QHBoxLayout(space);
-    layout->setContentsMargins(0, 0, 0, 0);
-    message_->setWordWrap(false);
-    message_->setMinimumWidth(1);
-    layout->addWidget(this, 0, Qt::AlignCenter);
+    auto* slotLayout = new QHBoxLayout(space);
+    slotLayout->setContentsMargins(0, 0, 0, 0);
+    slotLayout->addWidget(this, 0, Qt::AlignCenter);
     row->addWidget(space, 1);
-}
 
-NotificationBanner::NotificationBanner() {
     QHBoxLayout* layout = new QHBoxLayout(this);
     layout->setContentsMargins(7, 4, 3, 4);
     layout->setSpacing(4);
@@ -253,7 +248,7 @@ NotificationBanner::NotificationBanner() {
     message_ = new NoticeText;
     message_->setObjectName("noticeMessage");
     message_->setTextFormat(Qt::PlainText);
-    message_->setWordWrap(true);
+    message_->setMinimumWidth(1);
     layout->addWidget(icon_);
     layout->addWidget(message_, 1);
     QPushButton* close = button("×", "noticeClose");
@@ -489,63 +484,4 @@ int confirm(QWidget* parent, const QString& title, const QString& message,
     if (!destructive) accept->setDefault(true);
     if (!content) dialog.setFixedHeight(layout->totalHeightForWidth(dialog.width()));
     return dialog.exec();
-}
-
-InlineNotice::InlineNotice() : banner_(new QFrame(this)), message_(label({})) {
-    setFixedHeight(40);
-    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    banner_->setObjectName("inlineNotice");
-    QHBoxLayout* row = new QHBoxLayout(banner_);
-    row->setContentsMargins(10, 6, 12, 6);
-    row->setSpacing(8);
-    QSvgWidget* icon = new QSvgWidget(":/ptit/icons/prohibited.svg");
-    icon->setFixedSize(20, 20);
-    row->addWidget(icon);
-    message_->setObjectName("noticeMessage");
-    message_->setTextFormat(Qt::PlainText);
-    row->addWidget(message_);
-    banner_->setStyleSheet("QFrame#inlineNotice { background: #fff1f2; border: 1px solid #fecdd3; border-radius: 6px; }"
-                          "QFrame#inlineNotice QLabel { color: #b91c1c; background: transparent; border: none; }");
-    banner_->hide();
-    animation_.setDuration(220);
-    animation_.setEasingCurve(QEasingCurve::OutCubic);
-    connect(&animation_, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
-        progress_ = value.toDouble();
-        position();
-    });
-    timer_.setTimerType(Qt::PreciseTimer);
-    timer_.setSingleShot(true);
-    connect(&timer_, &QTimer::timeout, this, &InlineNotice::dismiss);
-    hide();
-}
-void InlineNotice::message(const QString& message) {
-    dismiss();
-    message_->setText(message);
-    banner_->setAccessibleName(message);
-    show();
-    position();
-    banner_->show();
-    animation_.setStartValue(0.);
-    animation_.setEndValue(1.);
-    animation_.start();
-    timer_.start(2000);
-}
-void InlineNotice::dismiss() {
-    timer_.stop();
-    animation_.stop();
-    banner_->hide();
-    progress_ = 0;
-    if (!isHidden()) hide();
-}
-void InlineNotice::position() {
-    const int bannerWidth = qMin(width(), banner_->sizeHint().width());
-    banner_->setGeometry(width() - qRound(bannerWidth * progress_), 2, bannerWidth, height() - 4);
-}
-void InlineNotice::resizeEvent(QResizeEvent* event) { QWidget::resizeEvent(event); position(); }
-void InlineNotice::hideEvent(QHideEvent* event) {
-    timer_.stop();
-    animation_.stop();
-    banner_->hide();
-    progress_ = 0;
-    QWidget::hideEvent(event);
 }

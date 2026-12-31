@@ -66,7 +66,6 @@ private:
     QComboBox *years_, *semesters_, *courses_, *groups_;
     QPushButton* save_;
     NotificationBanner* notice_;
-    InlineNotice* emptyNotice_;
     QLabel *classLabel_, *count_;
     Table* table_;
     Filter loaded_{};

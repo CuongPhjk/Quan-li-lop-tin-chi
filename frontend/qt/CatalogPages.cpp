@@ -221,18 +221,13 @@ void CatalogPage::buildList(QWidget* view) {
         });
     }
     layout->addWidget(filters);
-    if (kind_ != CreditClass) {
-        notice_ = new NotificationBanner;
-        layout->addWidget(notice_);
-    }
     QFrame* panel = card("listPanel");
     QVBoxLayout* listing = column(panel, 0, 0, 6);
     QHBoxLayout* heading = new QHBoxLayout;
     const QString headingText = kind_ == Subject ? "Danh sách môn học"
         : kind_ == CreditClass ? "Danh sách lớp tín chỉ" : "Danh sách lớp";
     heading->addWidget(label(headingText, "pageTitle"));
-    if (credit) notice_ = new NotificationBanner(heading);
-    else heading->addStretch();
+    notice_ = new NotificationBanner(heading);
     if (kind_ == Subject) {
         sort_ = new QComboBox;
         sort_->setAccessibleName("Thứ tự");
@@ -289,27 +284,19 @@ void CatalogPage::buildList(QWidget* view) {
 void CatalogPage::buildDetail(QWidget* view) {
     QVBoxLayout* layout = column(view, 0, 0, 8);
     QHBoxLayout* heading = new QHBoxLayout;
-    QVBoxLayout* titles = new QVBoxLayout;
-    titles->setSpacing(3);
     detailTitle_ = label(kind_ == Student ? "Danh sách sinh viên" : "Danh sách sinh viên đăng ký", "pageTitle");
-    detailTitle_->setWordWrap(true);
-    detailSubtitle_ = label({}, "rangeLabel");
-    detailSubtitle_->setWordWrap(true);
-    titles->addWidget(detailTitle_);
-    titles->addWidget(detailSubtitle_);
-    heading->addLayout(titles, 1);
+    heading->addWidget(detailTitle_);
+    detailNotice_ = new NotificationBanner(heading);
     if (kind_ == Student) {
         QPushButton* add = addButton("Thêm sinh viên");
         add->setIconSize({16, 16});
         heading->addWidget(add, 0, Qt::AlignTop);
         connect(add, &QPushButton::clicked, this, [this] { openForm(Person); });
     }
-    if (kind_ == CreditClass) detailNotice_ = new NotificationBanner(heading);
     layout->addLayout(heading);
-    if (kind_ == Student) {
-        detailNotice_ = new NotificationBanner;
-        layout->addWidget(detailNotice_);
-    }
+    detailSubtitle_ = label({}, "rangeLabel");
+    detailSubtitle_->setWordWrap(true);
+    layout->addWidget(detailSubtitle_);
 
     QFrame* filters = card("toolbar");
     QHBoxLayout* searchRow = toolbar(filters, 10);

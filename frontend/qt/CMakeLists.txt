@@ -1,4 +1,4 @@
-find_package(Qt6 6.6 REQUIRED COMPONENTS Widgets Svg SvgWidgets)
+find_package(Qt6 6.6 REQUIRED COMPONENTS Widgets Svg)
 
 add_library(credit_qt_frontend STATIC
     MainWindow.cpp MainWindow.h
@@ -8,7 +8,7 @@ add_library(credit_qt_frontend STATIC
 )
 set_target_properties(credit_qt_frontend PROPERTIES AUTOMOC ON)
 target_link_libraries(credit_qt_frontend PUBLIC credit_backend_core
-    Qt6::Widgets Qt6::Svg Qt6::SvgWidgets)
+    Qt6::Widgets Qt6::Svg)
 target_compile_definitions(credit_qt_frontend PUBLIC
     QLTC_SOURCE_DATA_DIR="${PROJECT_SOURCE_DIR}/backend/data")
 if(MSVC)
